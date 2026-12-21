@@ -54,9 +54,10 @@ func transaction(cmd *cobra.Command, args []string) {
 	}
 }
 
+// getTransactionsSince fetches all pages of transactions and filters them by booking date.
+// The API can't filter by date and doesn't guarantee a sort order, so every page is needed.
 func getTransactionsSince(since string, client *comdirect.Client, accountID string) *comdirect.AccountTransactions {
 	const dateLayout = "2006-01-02"
-	var transactions = &comdirect.AccountTransactions{}
 	ctx, cancel := contextWithTimeout()
 	defer cancel()
 
@@ -65,34 +66,27 @@ func getTransactionsSince(since string, client *comdirect.Client, accountID stri
 		log.Fatalf("Failed to parse date from command line: %s", err)
 	}
 
-	page := 1
 	pageCount, err := strconv.Atoi(countFlag)
-	if err != nil {
-		log.Fatalf("Can't convert string to int: %s", err)
+	if err != nil || pageCount <= 0 {
+		log.Fatalf("Invalid page count %q: must be a positive number", countFlag)
 	}
+
+	transactions := &comdirect.AccountTransactions{}
 	for {
 		options := comdirect.NewOptions().
-			Set(comdirect.PagingCountQueryKey, fmt.Sprint(pageCount*page)).
-			Set(comdirect.PagingFirstQueryKey, fmt.Sprint(0))
+			Set(comdirect.PagingCountQueryKey, fmt.Sprint(pageCount)).
+			Set(comdirect.PagingFirstQueryKey, fmt.Sprint(len(transactions.Values)))
 
-		transactions, err = client.Transactions(ctx, accountID, options)
+		page, err := client.Transactions(ctx, accountID, options)
 		if err != nil {
 			log.Fatalf("Error retrieving transactions: %v", err)
 		}
 
-		if len(transactions.Values) == 0 {
+		transactions.Paging.Matches = page.Paging.Matches
+		transactions.Values = append(transactions.Values, page.Values...)
+		if len(page.Values) == 0 || len(transactions.Values) >= page.Paging.Matches {
 			break
 		}
-
-		lastDate, err := time.Parse(dateLayout, transactions.Values[len(transactions.Values)-1].BookingDate)
-		if err != nil {
-			lastDate = time.Now()
-
-		}
-		if transactions.Paging.Matches == len(transactions.Values) || lastDate.Before(s) {
-			break
-		}
-		page++
 	}
 
 	transactions, err = transactions.FilterSince(s)
