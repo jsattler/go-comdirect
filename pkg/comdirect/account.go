@@ -79,7 +79,7 @@ func (c *Client) Balance(ctx context.Context, accountId string) (*AccountBalance
 	return accountBalance, err
 }
 
-func (c *Client) Transactions(ctx context.Context, accountId string, options ...Options) (*AccountTransactions, error) {
+func (c *Client) Transactions(ctx context.Context, accountId string, options ...*Options) (*AccountTransactions, error) {
 	tr := &AccountTransactions{}
 	err := c.get(ctx, fmt.Sprintf("/banking/v1/accounts/%s/transactions", accountId), options, tr)
 	return tr, err

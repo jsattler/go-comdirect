@@ -37,7 +37,7 @@ type Reports struct {
 }
 
 // Reports returns the balance for all available accounts.
-func (c *Client) Reports(ctx context.Context, options ...Options) (*Reports, error) {
+func (c *Client) Reports(ctx context.Context, options ...*Options) (*Reports, error) {
 	reports := &Reports{}
 	err := c.get(ctx, "/reports/participants/user/v1/allbalances", options, reports)
 	return reports, err

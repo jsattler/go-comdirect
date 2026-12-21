@@ -31,9 +31,9 @@ func transaction(cmd *cobra.Command, args []string) {
 	defer cancel()
 
 	if sinceFlag == "" {
-		options := comdirect.EmptyOptions()
-		options.Add(comdirect.PagingCountQueryKey, countFlag)
-		options.Add(comdirect.PagingFirstQueryKey, indexFlag)
+		options := comdirect.NewOptions().
+			Set(comdirect.PagingCountQueryKey, countFlag).
+			Set(comdirect.PagingFirstQueryKey, indexFlag)
 		transactions, err = client.Transactions(ctx, args[0], options)
 		if err != nil {
 			log.Fatalf("Failed to retrieve transactions: %s", err)
@@ -71,9 +71,9 @@ func getTransactionsSince(since string, client *comdirect.Client, accountID stri
 		log.Fatalf("Can't convert string to int: %s", err)
 	}
 	for {
-		options := comdirect.EmptyOptions()
-		options.Add(comdirect.PagingCountQueryKey, fmt.Sprint(pageCount*page))
-		options.Add(comdirect.PagingFirstQueryKey, fmt.Sprint(0))
+		options := comdirect.NewOptions().
+			Set(comdirect.PagingCountQueryKey, fmt.Sprint(pageCount*page)).
+			Set(comdirect.PagingFirstQueryKey, fmt.Sprint(0))
 
 		transactions, err = client.Transactions(ctx, accountID, options)
 		if err != nil {

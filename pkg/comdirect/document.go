@@ -36,7 +36,7 @@ type DocumentMetaData struct {
 	PreDocumentExists bool   `json:"predocumentExists"`
 }
 
-func (c *Client) Documents(ctx context.Context, options ...Options) (*Documents, error) {
+func (c *Client) Documents(ctx context.Context, options ...*Options) (*Documents, error) {
 	documents := &Documents{}
 	err := c.get(ctx, "/messages/clients/user/v2/documents", options, documents)
 	return documents, err

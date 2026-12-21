@@ -104,21 +104,21 @@ func (c *Client) Depots(ctx context.Context) (*Depots, error) {
 }
 
 // DepotPositions retrieves all positions for a specific depot ID.
-func (c *Client) DepotPositions(ctx context.Context, depotID string, options ...Options) (*DepotPositions, error) {
+func (c *Client) DepotPositions(ctx context.Context, depotID string, options ...*Options) (*DepotPositions, error) {
 	positions := &DepotPositions{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/positions", depotID), options, positions)
 	return positions, err
 }
 
 // DepotPosition retrieves a position by its ID from the depot specified by its ID.
-func (c *Client) DepotPosition(ctx context.Context, depotID string, positionID string, options ...Options) (*DepotPosition, error) {
+func (c *Client) DepotPosition(ctx context.Context, depotID string, positionID string, options ...*Options) (*DepotPosition, error) {
 	position := &DepotPosition{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/positions/%s", depotID, positionID), options, position)
 	return position, err
 }
 
 // DepotTransactions retrieves all transactions for a depot specified by its ID.
-func (c *Client) DepotTransactions(ctx context.Context, depotID string, options ...Options) (*DepotTransactions, error) {
+func (c *Client) DepotTransactions(ctx context.Context, depotID string, options ...*Options) (*DepotTransactions, error) {
 	depotTransactions := &DepotTransactions{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/transactions", depotID), options, depotTransactions)
 	return depotTransactions, err

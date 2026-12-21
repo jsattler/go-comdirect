@@ -69,14 +69,19 @@ func (h *HTTPClient) url(path string) *url.URL {
 	return &u
 }
 
-func encodeOptions(url *url.URL, options []Options) {
-	if options == nil {
+func encodeOptions(url *url.URL, options []*Options) {
+	if len(options) == 0 {
 		return
 	}
 	q := url.Query()
 	for _, o := range options {
-		for k, v := range o.Values() {
-			q.Add(k, v)
+		if o == nil {
+			continue
+		}
+		for k, values := range o.values {
+			for _, v := range values {
+				q.Add(k, v)
+			}
 		}
 	}
 	url.RawQuery = q.Encode()
@@ -139,7 +144,7 @@ func (h *HTTPClient) exchange(request *http.Request, target interface{}) (*http.
 
 // get sends an authenticated GET request to api.comdirect.de/api/{path} and decodes the
 // JSON response into target.
-func (c *Client) get(ctx context.Context, path string, options []Options, target interface{}) error {
+func (c *Client) get(ctx context.Context, path string, options []*Options, target interface{}) error {
 	if !c.IsAuthenticated() {
 		return errNotAuthenticated
 	}

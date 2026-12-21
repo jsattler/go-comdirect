@@ -33,7 +33,7 @@ type StaticData struct {
 }
 
 // Instrument retrieves instrument information by WKN, ISIN or mnemonic
-func (c *Client) Instrument(ctx context.Context, instrument string, options ...Options) (*Instruments, error) {
+func (c *Client) Instrument(ctx context.Context, instrument string, options ...*Options) (*Instruments, error) {
 	instruments := &Instruments{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/v1/instruments/%s", instrument), options, instruments)
 	return instruments, err
