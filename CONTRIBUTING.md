@@ -41,6 +41,17 @@ feat(api): add user authentication endpoint
 - Update documentation.
 ```
 
+## Testing
+Run the unit tests with `go test ./...`.
+
+Tests that talk to the live comdirect API are guarded by the `integration` build tag.
+They read credentials from `COMDIRECT_USERNAME`, `COMDIRECT_PASSWORD`, `COMDIRECT_CLIENT_ID` and `COMDIRECT_CLIENT_SECRET`
+and require you to approve the login in the comdirect photoTAN app:
+
+```sh
+go test -tags integration ./pkg/comdirect/...
+```
+
 ## Licence
 By contributing to this project, you agree that your contributions will be licensed under the project's [LICENSE](LICENSE).
 
