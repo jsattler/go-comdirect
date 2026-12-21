@@ -3,10 +3,7 @@ package comdirect
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
-
-	"golang.org/x/time/rate"
 )
 
 const (
@@ -94,9 +91,14 @@ func (o *Options) Values() Values {
 
 // NewWithAuthenticator creates a new Client with a given Authenticator
 func NewWithAuthenticator(authenticator *Authenticator) *Client {
+	h := newHTTPClient()
+	if authenticator != nil && authenticator.http != nil {
+		// Share the HTTP client so that both respect the same rate limit.
+		h = authenticator.http
+	}
 	return &Client{
 		authenticator: authenticator,
-		http:          &HTTPClient{http.Client{Timeout: DefaultHttpTimeout}, *rate.NewLimiter(10, 10)},
+		http:          h,
 	}
 }
 
@@ -108,7 +110,7 @@ func NewWithAuthOptions(options *AuthOptions) *Client {
 func NewWithAuthentication(authentication *Authentication) *Client {
 	return &Client{
 		authentication: authentication,
-		http:           &HTTPClient{http.Client{Timeout: DefaultHttpTimeout}, *rate.NewLimiter(10, 10)},
+		http:           newHTTPClient(),
 	}
 }
 

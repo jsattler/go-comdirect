@@ -1,0 +1,230 @@
+package comdirect
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+const testAccessToken = "test-token"
+
+// newTestServer starts a fake comdirect API and returns an HTTPClient pointing at it.
+func newTestServer(t *testing.T, handler http.HandlerFunc) *HTTPClient {
+	t.Helper()
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	base, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHTTPClient()
+	h.Client = *srv.Client()
+	h.baseURL = base
+	return h
+}
+
+func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
+	t.Helper()
+	auth := NewAuthentication(AccessToken{AccessToken: testAccessToken, ExpiresIn: 600}, "test-session", time.Now())
+	c := NewWithAuthentication(auth)
+	c.http = newTestServer(t, handler)
+	return c
+}
+
+func writeJSON(t *testing.T, w http.ResponseWriter, v interface{}) {
+	t.Helper()
+	w.Header().Set(ContentTypeHeaderKey, "application/json")
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestClient_Transactions_SendsHeadersAndOptions(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/banking/v1/accounts/acc-1/transactions" {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		if got := r.URL.Query().Get(PagingCountQueryKey); got != "5" {
+			t.Errorf("expected paging-count 5, got %q", got)
+		}
+		if got := r.Header.Get(AuthorizationHeaderKey); got != BearerPrefix+testAccessToken {
+			t.Errorf("unexpected Authorization header %q", got)
+		}
+		var info requestInfo
+		if err := json.Unmarshal([]byte(r.Header.Get(HttpRequestInfoHeaderKey)), &info); err != nil {
+			t.Errorf("invalid request info header: %v", err)
+		}
+		if info.ClientRequestID.SessionID != "test-session" {
+			t.Errorf("unexpected session ID %q", info.ClientRequestID.SessionID)
+		}
+		writeJSON(t, w, AccountTransactions{
+			Paging: Paging{Matches: 1},
+			Values: []AccountTransaction{{Reference: "ref-1"}},
+		})
+	})
+
+	options := EmptyOptions()
+	options.Add(PagingCountQueryKey, "5")
+	transactions, err := c.Transactions(context.Background(), "acc-1", options)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(transactions.Values) != 1 || transactions.Values[0].Reference != "ref-1" {
+		t.Errorf("unexpected transactions: %+v", transactions)
+	}
+}
+
+func TestClient_DepotPositions_PassesOptions(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get(WithAttrQueryKey); got != "instrument" {
+			t.Errorf("expected with-attr=instrument, got %q", got)
+		}
+		writeJSON(t, w, DepotPositions{})
+	})
+
+	options := EmptyOptions()
+	options.Add(WithAttrQueryKey, "instrument")
+	if _, err := c.DepotPositions(context.Background(), "depot-1", options); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestClient_ErrorStatusReturnsResponseError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
+	})
+
+	_, err := c.Balances(context.Background())
+	var respErr *ResponseError
+	if !errors.As(err, &respErr) {
+		t.Fatalf("expected *ResponseError, got %v", err)
+	}
+	if respErr.StatusCode != http.StatusUnauthorized {
+		t.Errorf("expected status 401, got %d", respErr.StatusCode)
+	}
+}
+
+func TestClient_Orders_ReturnsError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+
+	if _, err := c.Orders("depot-1"); err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+}
+
+func TestClient_NotAuthenticated(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("no request expected without authentication")
+	})
+	c.authentication = nil
+
+	if _, err := c.Depots(context.Background()); !errors.Is(err, errNotAuthenticated) {
+		t.Errorf("expected errNotAuthenticated, got %v", err)
+	}
+}
+
+func TestClient_Balance_UsesContext(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("no request expected with a cancelled context")
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Balance(ctx, "acc-1"); err == nil {
+		t.Fatal("expected an error for a cancelled context, got nil")
+	}
+}
+
+func TestClient_DownloadDocument(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/messages/v2/documents/doc-1" {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		if got := r.Header.Get(AcceptHeaderKey); got != "application/pdf" {
+			t.Errorf("unexpected Accept header %q", got)
+		}
+		_, _ = w.Write([]byte("%PDF-content"))
+	})
+
+	dir := t.TempDir()
+	doc := &Document{DocumentID: "doc-1", Name: "Monthly Statement", DateCreation: "2026-01-31", MimeType: "application/pdf"}
+	if err := c.DownloadDocument(context.Background(), doc, dir); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	content, err := os.ReadFile(filepath.Join(dir, "2026-01-31-Monthly_Statement.pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "%PDF-content" {
+		t.Errorf("unexpected file content %q", content)
+	}
+}
+
+func TestClient_DownloadDocument_ErrorStatus(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	dir := t.TempDir()
+	doc := &Document{DocumentID: "doc-1", Name: "x", DateCreation: "2026-01-31", MimeType: "application/pdf"}
+	if err := c.DownloadDocument(context.Background(), doc, dir); err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("expected no files to be written, found %d", len(entries))
+	}
+}
+
+func TestNewWithAuthenticator_SharesHTTPClient(t *testing.T) {
+	authenticator := NewAuthenticator(&AuthOptions{})
+	c := NewWithAuthenticator(authenticator)
+	if c.http != authenticator.http {
+		t.Error("expected client and authenticator to share the HTTP client")
+	}
+}
+
+func TestAuthenticator_Authenticate_InvalidCredentials(t *testing.T) {
+	authenticator := NewAuthenticator(&AuthOptions{Username: "user", Password: "wrong"})
+	authenticator.http = newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != OAuthTokenPath {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		http.Error(w, `{"error":"invalid_grant"}`, http.StatusUnauthorized)
+	})
+
+	_, err := authenticator.Authenticate(context.Background())
+	var respErr *ResponseError
+	if !errors.As(err, &respErr) || respErr.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected a 401 *ResponseError, got %v", err)
+	}
+}
+
+func TestAuthenticator_Refresh_KeepsTokenOnFailure(t *testing.T) {
+	authenticator := NewAuthenticator(&AuthOptions{})
+	authenticator.http = newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+	})
+
+	auth := NewAuthentication(AccessToken{AccessToken: "old", RefreshToken: "refresh"}, "session", time.Now())
+	refreshed, err := authenticator.Refresh(*auth)
+	if err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+	if refreshed.AccessToken().AccessToken != "old" {
+		t.Errorf("expected the old access token to be kept, got %q", refreshed.AccessToken().AccessToken)
+	}
+}

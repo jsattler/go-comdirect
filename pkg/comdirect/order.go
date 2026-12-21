@@ -1,9 +1,8 @@
 package comdirect
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"net/http"
 )
 
 const (
@@ -105,42 +104,15 @@ type Execution struct {
 }
 
 func (c *Client) Dimensions() ([]Dimension, error) {
-	if !c.IsAuthenticated() {
-		return nil, errors.New(CLIENT_NOT_AUTHENTICATED)
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL("/brokerage/v3/orders/dimensions"),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
 	dimensions := &Dimensions{}
-	_, err = c.http.exchange(req, dimensions)
+	err := c.get(context.Background(), "/brokerage/v3/orders/dimensions", nil, dimensions)
 	return dimensions.Values, err
 }
 
 func (c *Client) Orders(depotID string) ([]Order, error) {
-	if !c.IsAuthenticated() {
-		return nil, errors.New(CLIENT_NOT_AUTHENTICATED)
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
 	orders := &Orders{}
-	_, err = c.http.exchange(req, orders)
-	return orders.Values, nil
+	err := c.get(context.Background(), fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID), nil, orders)
+	return orders.Values, err
 }
 
 func (c *Client) Order(orderID string) {

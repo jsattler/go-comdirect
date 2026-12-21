@@ -1,9 +1,8 @@
 package comdirect
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"net/http"
 )
 
 type Instrument struct {
@@ -32,21 +31,7 @@ type StaticData struct {
 
 // Instrument retrieves instrument information by WKN, ISIN or mnemonic
 func (c *Client) Instrument(instrument string) ([]Instrument, error) {
-	if !c.IsAuthenticated() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/v1/instruments/%s", instrument)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
 	instruments := &Instruments{}
-	_, err = c.http.exchange(req, instruments)
+	err := c.get(context.Background(), fmt.Sprintf("/brokerage/v1/instruments/%s", instrument), nil, instruments)
 	return instruments.Values, err
 }

@@ -2,10 +2,8 @@ package comdirect
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"time"
 )
 
@@ -76,66 +74,20 @@ type Creditor struct {
 }
 
 func (c *Client) Balances(ctx context.Context) (*AccountBalances, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL("/banking/clients/user/v2/accounts/balances"),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-
 	accountBalances := &AccountBalances{}
-	_, err = c.http.exchange(req, accountBalances)
+	err := c.get(ctx, "/banking/clients/user/v2/accounts/balances", nil, accountBalances)
 	return accountBalances, err
 }
 
 func (c *Client) Balance(ctx context.Context, accountId string) (*AccountBalance, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/banking/v2/accounts/%s/balances", accountId)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
 	accountBalance := &AccountBalance{}
-	_, err = c.http.exchange(req, accountBalance)
-
+	err := c.get(ctx, fmt.Sprintf("/banking/v2/accounts/%s/balances", accountId), nil, accountBalance)
 	return accountBalance, err
 }
 
 func (c *Client) Transactions(ctx context.Context, accountId string, options ...Options) (*AccountTransactions, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		log.Fatal(err)
-	}
-	url := apiURL(fmt.Sprintf("/banking/v1/accounts/%s/transactions", accountId))
-	encodeOptions(url, options)
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    url,
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
 	tr := &AccountTransactions{}
-	_, err = c.http.exchange(req, tr)
-
+	err := c.get(ctx, fmt.Sprintf("/banking/v1/accounts/%s/transactions", accountId), options, tr)
 	return tr, err
 }
 

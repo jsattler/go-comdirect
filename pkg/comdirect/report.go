@@ -2,8 +2,6 @@ package comdirect
 
 import (
 	"context"
-	"errors"
-	"net/http"
 )
 
 type Report struct {
@@ -40,21 +38,7 @@ type Reports struct {
 
 // Reports returns the balance for all available accounts.
 func (c *Client) Reports(ctx context.Context, options ...Options) (*Reports, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL("/reports/participants/user/v1/allbalances"),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-
 	reports := &Reports{}
-	_, err = c.http.exchange(req, reports)
+	err := c.get(ctx, "/reports/participants/user/v1/allbalances", options, reports)
 	return reports, err
 }

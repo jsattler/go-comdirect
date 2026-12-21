@@ -2,9 +2,7 @@ package comdirect
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 )
 
 type Depot struct {
@@ -78,86 +76,28 @@ type Depots struct {
 
 // Depots retrieves all depots for the current Authentication.
 func (c *Client) Depots(ctx context.Context) (*Depots, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL("/brokerage/clients/user/v3/depots"),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
 	depots := &Depots{}
-	_, err = c.http.exchange(req, depots)
+	err := c.get(ctx, "/brokerage/clients/user/v3/depots", nil, depots)
 	return depots, err
 }
 
 // DepotPositions retrieves all positions for a specific depot ID.
 func (c *Client) DepotPositions(ctx context.Context, depotID string, options ...Options) (*DepotPositions, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/v3/depots/%s/positions", depotID)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-	depots := &DepotPositions{}
-	_, err = c.http.exchange(req, depots)
-	return depots, err
+	positions := &DepotPositions{}
+	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/positions", depotID), options, positions)
+	return positions, err
 }
 
 // DepotPosition retrieves a position by its ID from the depot specified by its ID.
 func (c *Client) DepotPosition(ctx context.Context, depotID string, positionID string, options ...Options) (*DepotPosition, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/v3/depots/%s/positions/%s", depotID, positionID)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-
-	positions := &DepotPosition{}
-	_, err = c.http.exchange(req, positions)
-	return positions, err
+	position := &DepotPosition{}
+	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/positions/%s", depotID, positionID), options, position)
+	return position, err
 }
 
 // DepotTransactions retrieves all transactions for a depot specified by its ID.
 func (c *Client) DepotTransactions(ctx context.Context, depotID string, options ...Options) (*DepotTransactions, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/v3/depots/%s/transactions", depotID)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-
 	depotTransactions := &DepotTransactions{}
-	_, err = c.http.exchange(req, depotTransactions)
+	err := c.get(ctx, fmt.Sprintf("/brokerage/v3/depots/%s/transactions", depotID), options, depotTransactions)
 	return depotTransactions, err
 }

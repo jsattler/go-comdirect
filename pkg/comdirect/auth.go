@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jsattler/go-comdirect/internal/mediatype"
-	"golang.org/x/time/rate"
 )
 
 // Authenticator is responsible for authenticating against the comdirect REST API.
@@ -101,7 +100,7 @@ type authStatus struct {
 func NewAuthenticator(options *AuthOptions) *Authenticator {
 	return &Authenticator{
 		authOptions: options,
-		http:        &HTTPClient{http.Client{Timeout: DefaultHttpTimeout}, *rate.NewLimiter(10, 10)},
+		http:        newHTTPClient(),
 	}
 }
 
@@ -176,7 +175,7 @@ func (a *Authenticator) Refresh(auth Authentication) (Authentication, error) {
 	body := io.NopCloser(strings.NewReader(encoded))
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    &url.URL{Host: Host, Scheme: HttpsScheme, Path: OAuthTokenPath},
+		URL:    a.http.url(OAuthTokenPath),
 		Header: http.Header{
 			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
 			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
@@ -185,32 +184,31 @@ func (a *Authenticator) Refresh(auth Authentication) (Authentication, error) {
 	}
 
 	var accessToken AccessToken
-	_, err := a.http.exchange(req, &accessToken)
+	if _, err := a.http.exchange(req, &accessToken); err != nil {
+		return auth, err
+	}
 
 	auth.accessToken = accessToken
 	auth.time = time.Now()
-	return auth, err
+	return auth, nil
 }
 
 func (a *Authenticator) Revoke(auth Authentication) error {
 
 	req := &http.Request{
 		Method: http.MethodDelete,
-		URL:    &url.URL{Host: Host, Scheme: HttpsScheme, Path: OAuthTokenPath},
+		URL:    a.http.url(OAuthTokenPath),
 		Header: http.Header{
 			http.CanonicalHeaderKey(AcceptHeaderKey):        {mediatype.ApplicationJson},
 			http.CanonicalHeaderKey(ContentTypeHeaderKey):   {mediatype.XWWWFormUrlEncoded},
 			http.CanonicalHeaderKey(AuthorizationHeaderKey): {BearerPrefix + auth.accessToken.AccessToken},
 		},
 	}
-	response, err := a.http.Do(req)
+	response, err := a.http.do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not revoke access token: %w", err)
 	}
-	if response.StatusCode != 204 {
-		return errors.New("could not revoke access token")
-	}
-	return nil
+	return response.Body.Close()
 }
 
 func (a *Authentication) IsExpired() bool {
@@ -232,7 +230,7 @@ func (a *Authenticator) passwordGrant(ctx context.Context, options *AuthOptions)
 	body := io.NopCloser(strings.NewReader(urlEncoded))
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    &url.URL{Host: Host, Scheme: HttpsScheme, Path: OAuthTokenPath},
+		URL:    a.http.url(OAuthTokenPath),
 		Header: http.Header{
 			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
 			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
@@ -264,7 +262,7 @@ func (a *Authenticator) fetchSessionStatus(ctx context.Context, authCtx authCont
 
 	req := &http.Request{
 		Method: http.MethodGet,
-		URL:    comdirectURL("/api/session/clients/user/v1/sessions"),
+		URL:    a.http.url("/api/session/clients/user/v1/sessions"),
 		Header: http.Header{
 			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
 			AcceptHeaderKey:          {mediatype.ApplicationJson},
@@ -307,7 +305,7 @@ func (a *Authenticator) validateSessionTan(ctx context.Context, authCtx authCont
 	body := io.NopCloser(strings.NewReader(string(jsonSession)))
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    comdirectURL(path),
+		URL:    a.http.url(path),
 		Header: http.Header{
 			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
 			AcceptHeaderKey:          {mediatype.ApplicationJson},
@@ -329,12 +327,7 @@ func (a *Authenticator) validateSessionTan(ctx context.Context, authCtx authCont
 	}
 
 	err = json.Unmarshal([]byte(jsonOnceAuthInfo), &authCtx.onceAuthInfo)
-
-	if err != nil {
-		return authCtx, err
-	}
-
-	return authCtx, res.Body.Close()
+	return authCtx, err
 }
 
 // Step 2.4
@@ -355,7 +348,7 @@ func (a *Authenticator) activateSessionTan(ctx context.Context, authCtx authCont
 
 	req := &http.Request{
 		Method: http.MethodPatch,
-		URL:    comdirectURL(path),
+		URL:    a.http.url(path),
 		Header: http.Header{
 			AuthorizationHeaderKey:          {BearerPrefix + authCtx.accessToken.AccessToken},
 			AcceptHeaderKey:                 {mediatype.ApplicationJson},
@@ -388,7 +381,7 @@ func (a *Authenticator) secondaryFlow(ctx context.Context, authCtx authContext) 
 
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    &url.URL{Host: Host, Scheme: HttpsScheme, Path: OAuthTokenPath},
+		URL:    a.http.url(OAuthTokenPath),
 		Header: http.Header{
 			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
 			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
@@ -397,17 +390,8 @@ func (a *Authenticator) secondaryFlow(ctx context.Context, authCtx authContext) 
 	}
 	req = req.WithContext(ctx)
 
-	res, err := a.http.Do(req)
-
-	if err != nil {
-		return authCtx, err
-	}
-
-	if err = json.NewDecoder(res.Body).Decode(&authCtx.accessToken); err != nil {
-		return authCtx, err
-	}
-
-	return authCtx, res.Body.Close()
+	_, err := a.http.exchange(req, &authCtx.accessToken)
+	return authCtx, err
 }
 
 func (a *Authenticator) checkAuthenticationStatus(ctx context.Context, authCtx authContext) (authContext, error) {
@@ -419,7 +403,7 @@ func (a *Authenticator) checkAuthenticationStatus(ctx context.Context, authCtx a
 
 	req := &http.Request{
 		Method: http.MethodGet,
-		URL:    comdirectURL(authCtx.onceAuthInfo.Link.Href),
+		URL:    a.http.url(authCtx.onceAuthInfo.Link.Href),
 		Header: http.Header{
 			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
 			AcceptHeaderKey:          {mediatype.ApplicationJson},
@@ -433,12 +417,14 @@ func (a *Authenticator) checkAuthenticationStatus(ctx context.Context, authCtx a
 		select {
 		// Poll authentication status every 3 seconds
 		case <-time.After(3 * time.Second):
-			response, err := a.http.Do(req)
+			response, err := a.http.send(req)
 			if err != nil {
 				return authCtx, err
 			}
 			var authStatus authStatus
-			if err = json.NewDecoder(response.Body).Decode(&authStatus); err != nil {
+			err = json.NewDecoder(response.Body).Decode(&authStatus)
+			_ = response.Body.Close()
+			if err != nil {
 				return authCtx, err
 			}
 
