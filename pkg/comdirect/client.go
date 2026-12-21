@@ -43,6 +43,11 @@ const (
 	TypeQueryKey                 = "type"
 	BookingStatusQueryKey        = "bookingStatus"
 	MaxBookingDateQueryKey       = "max-bookingDate"
+	MinBookingDateQueryKey       = "min-bookingDate"
+	TransactionStateQueryKey     = "transactionState"
+	TransactionDirectionQueryKey = "transactionDirection"
+	CustodyTypeQueryKey          = "custodyType"
+	CountryQueryKey              = "country"
 )
 
 type Client struct {

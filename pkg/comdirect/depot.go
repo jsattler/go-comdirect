@@ -22,37 +22,59 @@ type DepotPosition struct {
 	Quantity                 AmountValue `json:"quantity"`
 	AvailableQuantity        AmountValue `json:"availableQuantity"`
 	CurrentPrice             Price       `json:"currentPrice"`
+	PurchasePrice            AmountValue `json:"purchasePrice"`
 	PrevDayPrice             Price       `json:"prevDayPrice"`
 	CurrentValue             AmountValue `json:"currentValue"`
 	PurchaseValue            AmountValue `json:"purchaseValue"`
+	PrevDayValue             AmountValue `json:"prevDayValue"`
 	ProfitLossPurchaseAbs    AmountValue `json:"profitLossPurchaseAbs"`
 	ProfitLossPurchaseRel    string      `json:"profitLossPurchaseRel"`
 	ProfitLossPrevDayAbs     AmountValue `json:"profitLossPrevDayAbs"`
 	ProfitLossPrevDayRel     string      `json:"profitLossPrevDayRel"`
 	AvailableQuantityToHedge AmountValue `json:"availableQuantityToHedge"`
+	// Instrument is only set when requested with the with-attr=instrument option.
+	Instrument *Instrument `json:"instrument,omitempty"`
+	Version    string      `json:"version"`
 }
 
 type Price struct {
+	Type          string      `json:"type"`
 	Price         AmountValue `json:"price"`
+	Quantity      AmountValue `json:"quantity"`
 	PriceDateTime string      `json:"priceDateTime"`
 }
 
 type DepotTransaction struct {
 	TransactionID        string      `json:"transactionId"`
+	BookingStatus        string      `json:"bookingStatus"`
+	BookingDate          string      `json:"bookingDate"`
+	SettlementDate       string      `json:"settlementDate"`
+	BusinessDate         string      `json:"businessDate"`
+	Quantity             AmountValue `json:"quantity"`
+	InstrumentID         string      `json:"instrumentId"`
 	Instrument           Instrument  `json:"instrument"`
 	ExecutionPrice       AmountValue `json:"executionPrice"`
 	TransactionValue     AmountValue `json:"transactionValue"`
 	TransactionDirection string      `json:"transactionDirection"`
 	TransactionType      string      `json:"transactionType"`
-	FXRate               string      `json:"fxRate"`
+	FXRate               FXRate      `json:"fxRate"`
+}
+
+// FXRate is the exchange rate from the settlement currency EUR to a foreign currency.
+type FXRate struct {
+	Bid AmountValue `json:"bid"`
+	Ask AmountValue `json:"ask"`
 }
 
 type DepotAggregated struct {
 	Depot                 Depot       `json:"depot"`
+	DepotID               string      `json:"depotId"`
+	DateLastUpdate        string      `json:"dateLastUpdate"`
 	PrevDayValue          AmountValue `json:"prevDayValue"`
 	CurrentValue          AmountValue `json:"currentValue"`
 	PurchaseValue         AmountValue `json:"purchaseValue"`
-	ProfitLossPurchaseAbs AmountValue `json:"ProfitLossPurchaseAbs"`
+	LendingValue          AmountValue `json:"lendingValue"`
+	ProfitLossPurchaseAbs AmountValue `json:"profitLossPurchaseAbs"`
 	ProfitLossPurchaseRel string      `json:"profitLossPurchaseRel"`
 	ProfitLossPrevDayAbs  AmountValue `json:"profitLossPrevDayAbs"`
 	ProfitLossPrevDayRel  string      `json:"profitLossPrevDayRel"`

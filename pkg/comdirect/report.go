@@ -32,7 +32,7 @@ type ReportAggregated struct {
 
 type Reports struct {
 	Paging           Paging           `json:"paging"`
-	ReportAggregated ReportAggregated `json:"Aggregated"`
+	ReportAggregated ReportAggregated `json:"aggregated"`
 	Values           []Report         `json:"values"`
 }
 

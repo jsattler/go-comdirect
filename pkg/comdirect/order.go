@@ -14,29 +14,20 @@ type Dimension struct {
 }
 
 type Venue struct {
-	Name          string     `json:"name"`
-	VenueID       string     `json:"venueId"`
-	Country       string     `json:"country"`
-	Type          string     `json:"type"`
-	Currencies    []string   `json:"currencies"`
-	Sides         []string   `json:"sides"`
-	ValidityTypes []string   `json:"validityTypes"`
-	OrderTypes    OrderTypes `json:"orderTypes"`
+	Name          string   `json:"name"`
+	VenueID       string   `json:"venueId"`
+	Country       string   `json:"country"`
+	Type          string   `json:"type"`
+	Currencies    []string `json:"currencies"`
+	Sides         []string `json:"sides"`
+	ValidityTypes []string `json:"validityTypes"`
+	// OrderTypes maps order types like LIMIT or ONE_CANCELS_OTHER to their options.
+	OrderTypes map[string]OrderType `json:"orderTypes"`
 }
 
 type Dimensions struct {
 	Paging Paging      `json:"paging"`
 	Values []Dimension `json:"values"`
-}
-
-type OrderTypes struct {
-	Quote              OrderType `json:"QUOTE"`
-	Market             OrderType `json:"MARKET"`
-	StopMarket         OrderType `json:"STOP_MARKET"`
-	NextOrder          OrderType `json:"NEXT_ORDER"`
-	OneCancelsOther    OrderType `json:"ONE_CANCELS_ORDER"`
-	Limit              OrderType `json:"LIMIT"`
-	TrailingStopMarket OrderType `json:"TRAILING_STOP_MARKET"`
 }
 
 type OrderType struct {
@@ -63,28 +54,26 @@ type Orders struct {
 }
 
 type Order struct {
-	DepotID             string      `json:"depotId"`
-	SettlementAccountID string      `json:"settlementAccountId"`
-	OrderID             string      `json:"orderID"`
-	CreationTimestamp   string      `json:"creationTimestamp"`
-	LegNumber           string      `json:"legNumber"`
-	BestEx              bool        `json:"bestEx"`
-	OrderType           string      `json:"orderType"`
-	OrderStatus         string      `json:"orderStatus"`
-	SubOrders           []Order     `json:"subOrders"`
-	Side                string      `json:"side"`
-	InstrumentID        string      `json:"instrumentId"`
-	QuoteTicketID       string      `json:"quoteTicketId"`
-	QuoteID             string      `json:"quoteID"`
-	VenueID             string      `json:"venueID"`
-	Quantity            AmountValue `json:"quantity"`
-	LimitExtension      string      `json:"limitExtension"`
-	TradingRestriction  string      `json:"tradingRestriction"`
-	Limit               AmountValue `json:"limit"`
-	TriggerLimit        AmountValue `json:"triggerLimit"`
-	// TODO: AmountString
-	TrailingLimitDistAbs string `json:"trailingLimitDistAbs"`
-	// TODO: PercentageString
+	DepotID              string      `json:"depotId"`
+	SettlementAccountID  string      `json:"settlementAccountId"`
+	OrderID              string      `json:"orderId"`
+	CreationTimestamp    string      `json:"creationTimestamp"`
+	LegNumber            int         `json:"legNumber"`
+	BestEx               bool        `json:"bestEx"`
+	OrderType            string      `json:"orderType"`
+	OrderStatus          string      `json:"orderStatus"`
+	SubOrders            []Order     `json:"subOrders"`
+	Side                 string      `json:"side"`
+	InstrumentID         string      `json:"instrumentId"`
+	QuoteTicketID        string      `json:"quoteTicketId"`
+	QuoteID              string      `json:"quoteId"`
+	VenueID              string      `json:"venueId"`
+	Quantity             AmountValue `json:"quantity"`
+	LimitExtension       string      `json:"limitExtension"`
+	TradingRestriction   string      `json:"tradingRestriction"`
+	Limit                AmountValue `json:"limit"`
+	TriggerLimit         AmountValue `json:"triggerLimit"`
+	TrailingLimitDistAbs AmountValue `json:"trailingLimitDistAbs"`
 	TrailingLimitDistRel string      `json:"trailingLimitDistRel"`
 	ValidityType         string      `json:"validityType"`
 	Validity             string      `json:"validity"`
@@ -93,10 +82,11 @@ type Order struct {
 	ExecutedQuantity     AmountValue `json:"executedQuantity"`
 	ExpectedValue        AmountValue `json:"expectedValue"`
 	Executions           []Execution `json:"executions"`
+	Version              string      `json:"version"`
 }
 
 type Execution struct {
-	ExecutionID        string      `json:"executionID"`
+	ExecutionID        string      `json:"executionId"`
 	ExecutionNumber    int         `json:"executionNumber"`
 	ExecutedQuantity   AmountValue `json:"executedQuantity"`
 	ExecutionPrice     AmountValue `json:"executionPrice"`

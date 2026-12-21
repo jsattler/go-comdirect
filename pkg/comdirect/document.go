@@ -30,9 +30,10 @@ type Documents struct {
 }
 
 type DocumentMetaData struct {
-	Archived          bool `json:"archived"`
-	AlreadyRead       bool `json:"alreadyRead"`
-	PreDocumentExists bool `json:"predocumentExists"`
+	Archived          bool   `json:"archived"`
+	DateRead          string `json:"dateRead"`
+	AlreadyRead       bool   `json:"alreadyRead"`
+	PreDocumentExists bool   `json:"predocumentExists"`
 }
 
 func (c *Client) Documents(ctx context.Context, options ...Options) (*Documents, error) {

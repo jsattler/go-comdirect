@@ -13,6 +13,8 @@ type Instrument struct {
 	Name         string     `json:"name"`
 	ShortName    string     `json:"shortName"`
 	StaticData   StaticData `json:"staticData"`
+	// OrderDimensions is only set when requested with the with-attr=orderDimensions option.
+	OrderDimensions *Dimension `json:"orderDimensions,omitempty"`
 }
 
 type Instruments struct {
