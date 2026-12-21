@@ -20,8 +20,8 @@ Features
 * **Account:** Access your account data like balances or transactions.
 * **Depot:** Access your depot data like balances, positions or transactions.
 * **Instrument:** Access instrument data by providing a WKN, ISIN or symbol.
-* **Order:** create, modify and delete orders.
-In addition, you can query the order book and the status of individual orders, as well as view the display the cost statement for an order. (open #8)
+* **Order:** Query the order book and the order dimensions (trading venues and order options).
+Creating, modifying and deleting orders is not supported yet (open #8).
 * **Quote:** Do live trading and prepare the query of a quote or execute it (open #9).
 * **Documents:** Access and download Postbox-documents.
 * **Reports:** Access aggregated reports for multiple of your comdirect products.
