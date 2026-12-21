@@ -16,8 +16,8 @@ import (
 
 const testAccessToken = "test-token"
 
-// newTestServer starts a fake comdirect API and returns an HTTPClient pointing at it.
-func newTestServer(t *testing.T, handler http.HandlerFunc) *HTTPClient {
+// newTestServer starts a fake comdirect API and returns an httpClient pointing at it.
+func newTestServer(t *testing.T, handler http.HandlerFunc) *httpClient {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -41,7 +41,7 @@ func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
 
 func writeJSON(t *testing.T, w http.ResponseWriter, v interface{}) {
 	t.Helper()
-	w.Header().Set(ContentTypeHeaderKey, "application/json")
+	w.Header().Set(contentTypeHeaderKey, "application/json")
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		t.Error(err)
 	}
@@ -55,11 +55,11 @@ func TestClient_Transactions_SendsHeadersAndOptions(t *testing.T) {
 		if got := r.URL.Query().Get(PagingCountQueryKey); got != "5" {
 			t.Errorf("expected paging-count 5, got %q", got)
 		}
-		if got := r.Header.Get(AuthorizationHeaderKey); got != BearerPrefix+testAccessToken {
+		if got := r.Header.Get(authorizationHeaderKey); got != bearerPrefix+testAccessToken {
 			t.Errorf("unexpected Authorization header %q", got)
 		}
 		var info requestInfo
-		if err := json.Unmarshal([]byte(r.Header.Get(HttpRequestInfoHeaderKey)), &info); err != nil {
+		if err := json.Unmarshal([]byte(r.Header.Get(httpRequestInfoHeaderKey)), &info); err != nil {
 			t.Errorf("invalid request info header: %v", err)
 		}
 		if info.ClientRequestID.SessionID != "test-session" {
@@ -195,7 +195,7 @@ func TestClient_DownloadDocument(t *testing.T) {
 		if r.URL.Path != "/api/messages/v2/documents/doc-1" {
 			t.Errorf("unexpected path %q", r.URL.Path)
 		}
-		if got := r.Header.Get(AcceptHeaderKey); got != "application/pdf" {
+		if got := r.Header.Get(acceptHeaderKey); got != "application/pdf" {
 			t.Errorf("unexpected Accept header %q", got)
 		}
 		_, _ = w.Write([]byte("%PDF-content"))
@@ -246,7 +246,7 @@ func TestNewWithAuthenticator_SharesHTTPClient(t *testing.T) {
 func TestAuthenticator_Authenticate_InvalidCredentials(t *testing.T) {
 	authenticator := NewAuthenticator(&AuthOptions{Username: "user", Password: "wrong"})
 	authenticator.http = newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != OAuthTokenPath {
+		if r.URL.Path != oauthTokenPath {
 			t.Errorf("unexpected path %q", r.URL.Path)
 		}
 		http.Error(w, `{"error":"invalid_grant"}`, http.StatusUnauthorized)

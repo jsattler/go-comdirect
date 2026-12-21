@@ -57,10 +57,10 @@ func (c *Client) DownloadDocument(ctx context.Context, document *Document, folde
 		return err
 	}
 	req.Header = http.Header{
-		AcceptHeaderKey:          {document.MimeType},
-		ContentTypeHeaderKey:     {mediatype.ApplicationJson},
-		AuthorizationHeaderKey:   {BearerPrefix + c.authentication.accessToken.AccessToken},
-		HttpRequestInfoHeaderKey: {string(info)},
+		acceptHeaderKey:          {document.MimeType},
+		contentTypeHeaderKey:     {mediatype.ApplicationJson},
+		authorizationHeaderKey:   {bearerPrefix + c.authentication.accessToken.AccessToken},
+		httpRequestInfoHeaderKey: {string(info)},
 	}
 	res, err := c.http.do(req)
 	if err != nil {

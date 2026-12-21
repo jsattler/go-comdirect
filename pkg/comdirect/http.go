@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -18,52 +17,47 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// TODO: Think about where to put the stuff in here.
-// TODO: Currently this is a pool for everything that does not fit somewhere else
+const (
+	httpRequestInfoHeaderKey        = "X-Http-Request-Info"
+	onceAuthenticationInfoHeaderKey = "X-Once-Authentication-Info"
+	authorizationHeaderKey          = "Authorization"
+	contentTypeHeaderKey            = "Content-Type"
+	acceptHeaderKey                 = "Accept"
 
-// ErrNotAuthenticated is returned when a request needs an authentication that is missing or expired.
-var ErrNotAuthenticated = errors.New("comdirect: authentication is expired or not initialized")
+	apiHost        = "api.comdirect.de"
+	apiPath        = "/api"
+	oauthTokenPath = "/oauth/token"
+	httpsScheme    = "https"
+	bearerPrefix   = "Bearer "
 
-// maxErrorBodySize limits how much of an error response body is kept in a ResponseError.
-const maxErrorBodySize = 4096
+	passwordGrantType     = "password"
+	secondaryGrantType    = "cd_secondary"
+	refreshTokenGrantType = "refresh_token"
+)
 
-// ResponseError is returned when the comdirect REST API responds with a non-2xx status code.
-type ResponseError struct {
-	StatusCode int
-	Status     string
-	Body       string
-}
-
-func (e *ResponseError) Error() string {
-	if e.Body == "" {
-		return fmt.Sprintf("comdirect: unexpected response status %s", e.Status)
-	}
-	return fmt.Sprintf("comdirect: unexpected response status %s: %s", e.Status, e.Body)
-}
-
-type HTTPClient struct {
+type httpClient struct {
 	http.Client
 	*rate.Limiter
 	// baseURL overrides the default https://api.comdirect.de base URL. Used in tests.
 	baseURL *url.URL
 }
 
-func newHTTPClient() *HTTPClient {
-	return &HTTPClient{
+func newHTTPClient() *httpClient {
+	return &httpClient{
 		Client:  http.Client{Timeout: DefaultHttpTimeout},
 		Limiter: rate.NewLimiter(10, 10),
 	}
 }
 
 // apiURL returns api.comdirect.de/api/{path}
-func (h *HTTPClient) apiURL(path string) *url.URL {
-	return h.url(ApiPath + path)
+func (h *httpClient) apiURL(path string) *url.URL {
+	return h.url(apiPath + path)
 }
 
 // url returns api.comdirect.de/{path}
-func (h *HTTPClient) url(path string) *url.URL {
+func (h *httpClient) url(path string) *url.URL {
 	if h.baseURL == nil {
-		return &url.URL{Host: Host, Scheme: HttpsScheme, Path: path}
+		return &url.URL{Host: apiHost, Scheme: httpsScheme, Path: path}
 	}
 	u := *h.baseURL
 	u.Path = path
@@ -106,7 +100,7 @@ func generateRequestID() string {
 }
 
 // send waits for the rate limiter and sends the request without inspecting the response.
-func (h *HTTPClient) send(request *http.Request) (*http.Response, error) {
+func (h *httpClient) send(request *http.Request) (*http.Response, error) {
 	if err := h.Wait(request.Context()); err != nil {
 		return nil, err
 	}
@@ -115,7 +109,7 @@ func (h *HTTPClient) send(request *http.Request) (*http.Response, error) {
 
 // do sends the request and returns a *ResponseError if the response status is not 2xx.
 // On success, the caller is responsible for closing the response body.
-func (h *HTTPClient) do(request *http.Request) (*http.Response, error) {
+func (h *httpClient) do(request *http.Request) (*http.Response, error) {
 	res, err := h.send(request)
 	if err != nil {
 		return nil, err
@@ -130,7 +124,7 @@ func (h *HTTPClient) do(request *http.Request) (*http.Response, error) {
 
 // exchange sends the request and decodes the JSON response body into target.
 // The returned response body is already closed.
-func (h *HTTPClient) exchange(request *http.Request, target interface{}) (*http.Response, error) {
+func (h *httpClient) exchange(request *http.Request, target interface{}) (*http.Response, error) {
 	res, err := h.do(request)
 	if err != nil {
 		return nil, err
@@ -176,9 +170,9 @@ func requestInfoJSON(sessionID string) ([]byte, error) {
 
 func defaultHeaders(accessToken string, requestInfoHeader string) http.Header {
 	return http.Header{
-		AcceptHeaderKey:          {mediatype.ApplicationJson},
-		ContentTypeHeaderKey:     {mediatype.ApplicationJson},
-		AuthorizationHeaderKey:   {BearerPrefix + accessToken},
-		HttpRequestInfoHeaderKey: {requestInfoHeader},
+		acceptHeaderKey:          {mediatype.ApplicationJson},
+		contentTypeHeaderKey:     {mediatype.ApplicationJson},
+		authorizationHeaderKey:   {bearerPrefix + accessToken},
+		httpRequestInfoHeaderKey: {requestInfoHeader},
 	}
 }

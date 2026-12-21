@@ -26,7 +26,7 @@ func StoreAuthOptions(options *comdirect.AuthOptions) error {
 func StoreAuthentication(authentication *comdirect.Authentication) error {
 
 	accessToken := authentication.AccessToken()
-	loginTime := authentication.ExpiryTime()
+	loginTime := authentication.LoginTime()
 	sessionID := authentication.SessionID()
 
 	byteJson, err := json.Marshal(accessToken)

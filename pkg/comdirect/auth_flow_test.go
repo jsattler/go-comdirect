@@ -21,19 +21,19 @@ func fakeLoginServer(t *testing.T, statusResponses ...statusResponse) http.Handl
 	polls := 0
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == OAuthTokenPath:
+		case r.Method == http.MethodPost && r.URL.Path == oauthTokenPath:
 			if err := r.ParseForm(); err != nil {
 				t.Error(err)
 			}
 			token := "primary-token"
-			if r.PostForm.Get("grant_type") == SecondaryGrantType {
+			if r.PostForm.Get("grant_type") == secondaryGrantType {
 				token = "secondary-token"
 			}
 			writeJSON(t, w, AccessToken{AccessToken: token, ExpiresIn: 600})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/session/clients/user/v1/sessions":
 			writeJSON(t, w, []session{{Identifier: "session-1"}})
 		case r.Method == http.MethodPost && r.URL.Path == "/api/session/clients/user/v1/sessions/session-1/validate":
-			w.Header().Set(OnceAuthenticationInfoHeaderKey, `{"id":"challenge-1","typ":"P_TAN_PUSH","link":{"href":"/api/auth/status"}}`)
+			w.Header().Set(onceAuthenticationInfoHeaderKey, `{"id":"challenge-1","typ":"P_TAN_PUSH","link":{"href":"/api/auth/status"}}`)
 			writeJSON(t, w, session{Identifier: "session-1"})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/auth/status":
 			if polls >= len(statusResponses) {
@@ -46,7 +46,7 @@ func fakeLoginServer(t *testing.T, statusResponses ...statusResponse) http.Handl
 			w.WriteHeader(res.code)
 			_, _ = fmt.Fprintf(w, `{"authenticationId":"challenge-1","status":%q}`, res.status)
 		case r.Method == http.MethodPatch && r.URL.Path == "/api/session/clients/user/v1/sessions/session-1":
-			if got := r.Header.Get(OnceAuthenticationInfoHeaderKey); got != `{"id":"challenge-1"}` {
+			if got := r.Header.Get(onceAuthenticationInfoHeaderKey); got != `{"id":"challenge-1"}` {
 				t.Errorf("unexpected once authentication info header %q", got)
 			}
 			writeJSON(t, w, session{Identifier: "session-1", SessionTanActive: true, Activated2FA: true})
