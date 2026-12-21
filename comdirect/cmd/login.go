@@ -9,7 +9,6 @@ import (
 	"golang.org/x/term"
 	"log"
 	"os"
-	"syscall"
 	"time"
 )
 
@@ -32,7 +31,7 @@ func login(cmd *cobra.Command, args []string) {
 
 	if passwordFlag == "" {
 		fmt.Print("Password: ")
-		bytePassword, _ := term.ReadPassword(syscall.Stdin)
+		bytePassword, _ := term.ReadPassword(int(os.Stdin.Fd()))
 		passwordFlag = string(bytePassword)
 		fmt.Println()
 	}
@@ -45,7 +44,7 @@ func login(cmd *cobra.Command, args []string) {
 
 	if clientSecretFlag == "" {
 		fmt.Print("Client Secret: ")
-		byteClientSecret, _ := term.ReadPassword(syscall.Stdin)
+		byteClientSecret, _ := term.ReadPassword(int(os.Stdin.Fd()))
 		clientSecretFlag = string(byteClientSecret)
 		fmt.Println()
 	}

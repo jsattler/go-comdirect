@@ -3,10 +3,7 @@ package comdirect
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
-
-	"golang.org/x/time/rate"
 )
 
 const (
@@ -46,6 +43,11 @@ const (
 	TypeQueryKey                 = "type"
 	BookingStatusQueryKey        = "bookingStatus"
 	MaxBookingDateQueryKey       = "max-bookingDate"
+	MinBookingDateQueryKey       = "min-bookingDate"
+	TransactionStateQueryKey     = "transactionState"
+	TransactionDirectionQueryKey = "transactionDirection"
+	CustodyTypeQueryKey          = "custodyType"
+	CountryQueryKey              = "country"
 )
 
 type Client struct {
@@ -94,9 +96,14 @@ func (o *Options) Values() Values {
 
 // NewWithAuthenticator creates a new Client with a given Authenticator
 func NewWithAuthenticator(authenticator *Authenticator) *Client {
+	h := newHTTPClient()
+	if authenticator != nil && authenticator.http != nil {
+		// Share the HTTP client so that both respect the same rate limit.
+		h = authenticator.http
+	}
 	return &Client{
 		authenticator: authenticator,
-		http:          &HTTPClient{http.Client{Timeout: DefaultHttpTimeout}, *rate.NewLimiter(10, 10)},
+		http:          h,
 	}
 }
 
@@ -108,7 +115,7 @@ func NewWithAuthOptions(options *AuthOptions) *Client {
 func NewWithAuthentication(authentication *Authentication) *Client {
 	return &Client{
 		authentication: authentication,
-		http:           &HTTPClient{http.Client{Timeout: DefaultHttpTimeout}, *rate.NewLimiter(10, 10)},
+		http:           newHTTPClient(),
 	}
 }
 
@@ -142,11 +149,14 @@ func (c *Client) IsAuthenticated() bool {
 }
 
 // Revoke uses the underlying Authenticator to revoke an access token.
-func (c *Client) Revoke() error {
+func (c *Client) Revoke(ctx context.Context) error {
 	if c.authenticator == nil {
 		return errors.New("authenticator cannot be nil")
 	}
-	err := c.authenticator.Revoke(*c.authentication)
+	if c.authentication == nil {
+		return errNotAuthenticated
+	}
+	err := c.authenticator.Revoke(ctx, *c.authentication)
 	if err != nil {
 		return err
 	}
@@ -155,11 +165,14 @@ func (c *Client) Revoke() error {
 }
 
 // Refresh uses the underlying Authenticator to refresh an access token.
-func (c *Client) Refresh() (*Authentication, error) {
+func (c *Client) Refresh(ctx context.Context) (*Authentication, error) {
 	if c.authenticator == nil {
 		return nil, errors.New("authenticator cannot be nil")
 	}
-	authentication, err := c.authenticator.Refresh(*c.authentication)
+	if c.authentication == nil {
+		return nil, errNotAuthenticated
+	}
+	authentication, err := c.authenticator.Refresh(ctx, *c.authentication)
 	if err != nil {
 		return nil, err
 	}

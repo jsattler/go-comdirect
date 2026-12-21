@@ -1,9 +1,8 @@
 package comdirect
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"net/http"
 )
 
 type Instrument struct {
@@ -14,9 +13,12 @@ type Instrument struct {
 	Name         string     `json:"name"`
 	ShortName    string     `json:"shortName"`
 	StaticData   StaticData `json:"staticData"`
+	// OrderDimensions is only set when requested with the with-attr=orderDimensions option.
+	OrderDimensions *Dimension `json:"orderDimensions,omitempty"`
 }
 
 type Instruments struct {
+	Paging Paging       `json:"paging"`
 	Values []Instrument `json:"values"`
 }
 
@@ -31,22 +33,8 @@ type StaticData struct {
 }
 
 // Instrument retrieves instrument information by WKN, ISIN or mnemonic
-func (c *Client) Instrument(instrument string) ([]Instrument, error) {
-	if !c.IsAuthenticated() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/brokerage/v1/instruments/%s", instrument)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
+func (c *Client) Instrument(ctx context.Context, instrument string, options ...Options) (*Instruments, error) {
 	instruments := &Instruments{}
-	_, err = c.http.exchange(req, instruments)
-	return instruments.Values, err
+	err := c.get(ctx, fmt.Sprintf("/brokerage/v1/instruments/%s", instrument), options, instruments)
+	return instruments, err
 }

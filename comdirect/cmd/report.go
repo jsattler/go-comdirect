@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
+	"log"
 	"os"
 )
 
@@ -23,7 +24,7 @@ func report(cmd *cobra.Command, args []string) {
 	defer cancel()
 	reports, err := client.Reports(ctx)
 	if err != nil {
-		return
+		log.Fatal(err)
 	}
 	switch formatFlag {
 	case "json":

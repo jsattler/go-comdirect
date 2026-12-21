@@ -2,13 +2,16 @@ package comdirect
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"log"
+	"mime"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"unicode"
+
+	"github.com/jsattler/go-comdirect/internal/mediatype"
 )
 
 type Document struct {
@@ -27,77 +30,86 @@ type Documents struct {
 }
 
 type DocumentMetaData struct {
-	Archived          bool `json:"archived"`
-	AlreadyRead       bool `json:"alreadyRead"`
-	PreDocumentExists bool `json:"predocumentExists"`
+	Archived          bool   `json:"archived"`
+	DateRead          string `json:"dateRead"`
+	AlreadyRead       bool   `json:"alreadyRead"`
+	PreDocumentExists bool   `json:"predocumentExists"`
 }
 
 func (c *Client) Documents(ctx context.Context, options ...Options) (*Documents, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-	url := apiURL("/messages/clients/user/v2/documents")
-
-	encodeOptions(url, options)
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    url,
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
 	documents := &Documents{}
-	_, err = c.http.exchange(req, documents)
+	err := c.get(ctx, "/messages/clients/user/v2/documents", options, documents)
 	return documents, err
 }
 
 func (c *Client) DownloadDocument(ctx context.Context, document *Document, folder string) error {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return errors.New("authentication is expired or not initialized")
+	if !c.IsAuthenticated() {
+		return errNotAuthenticated
 	}
 	info, err := requestInfoJSON(c.authentication.sessionID)
 	if err != nil {
 		return err
 	}
 
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/messages/v2/documents/%s", document.DocumentID)),
-		Header: http.Header{
-			AcceptHeaderKey:          {document.MimeType},
-			ContentTypeHeaderKey:     {"application/json"},
-			AuthorizationHeaderKey:   {BearerPrefix + c.authentication.accessToken.AccessToken},
-			HttpRequestInfoHeaderKey: {string(info)},
-		},
-	}
-	req = req.WithContext(ctx)
-	res, err := c.http.Do(req)
-	defer res.Body.Close()
-
+	u := c.http.apiURL(fmt.Sprintf("/messages/v2/documents/%s", document.DocumentID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return err
 	}
+	req.Header = http.Header{
+		AcceptHeaderKey:          {document.MimeType},
+		ContentTypeHeaderKey:     {mediatype.ApplicationJson},
+		AuthorizationHeaderKey:   {BearerPrefix + c.authentication.accessToken.AccessToken},
+		HttpRequestInfoHeaderKey: {string(info)},
+	}
+	res, err := c.http.do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
 
 	if folder == "" {
 		folder, err = os.Getwd()
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 	}
 
-	ext := strings.Split(document.MimeType, "/")
-	fileName := strings.ReplaceAll(document.Name, " ", "_")
-	file, err := os.Create(folder + "/" + document.DateCreation + "-" + fileName + "." + ext[1])
+	file, err := os.Create(filepath.Join(folder, documentFileName(document)))
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 
-	_, _ = io.Copy(file, res.Body)
+	if _, err = io.Copy(file, res.Body); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
 
-	return err
+// documentFileName builds a file name of the form {dateCreation}-{name}.{ext} that is safe
+// to use as a single path element, as document names may contain characters like '/'.
+func documentFileName(document *Document) string {
+	name := sanitizeFileName(document.DateCreation + "-" + document.Name)
+	mediaType, _, err := mime.ParseMediaType(document.MimeType)
+	if err != nil {
+		return name
+	}
+	_, subtype, ok := strings.Cut(mediaType, "/")
+	if !ok || subtype == "" {
+		return name
+	}
+	return name + "." + sanitizeFileName(subtype)
+}
+
+func sanitizeFileName(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == ' ':
+			return '_'
+		case unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r):
+			return '_'
+		}
+		return r
+	}, s)
 }

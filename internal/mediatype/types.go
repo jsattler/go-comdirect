@@ -1,6 +1,6 @@
 package mediatype
 
 const (
-	ApplicationJson = "application/json"
+	ApplicationJson    = "application/json"
 	XWWWFormUrlEncoded = "application/x-www-form-urlencoded"
 )

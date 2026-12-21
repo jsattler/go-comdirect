@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	transactionHeader = []string{"REMITTER", "DEPTOR", "BOOKING DATE", "STATUS", "TYPE", "VALUE", "UNIT"}
+	transactionHeader = []string{"REMITTER", "CREDITOR", "BOOKING DATE", "STATUS", "TYPE", "VALUE", "UNIT"}
 	transactionCmd    = &cobra.Command{
 		Use:   "transaction",
 		Short: "list account transactions",
@@ -77,7 +77,7 @@ func getTransactionsSince(since string, client *comdirect.Client, accountID stri
 
 		transactions, err = client.Transactions(ctx, accountID, options)
 		if err != nil {
-			log.Fatalf("Error retrieving transactions: %e", err)
+			log.Fatalf("Error retrieving transactions: %v", err)
 		}
 
 		if len(transactions.Values) == 0 {
@@ -97,7 +97,7 @@ func getTransactionsSince(since string, client *comdirect.Client, accountID stri
 
 	transactions, err = transactions.FilterSince(s)
 	if err != nil {
-		log.Fatalf("Error filtering transactions by date: %e", err)
+		log.Fatalf("Error filtering transactions by date: %v", err)
 	}
 	return transactions
 }
@@ -114,10 +114,8 @@ func printTransactionCSV(transactions *comdirect.AccountTransactions) {
 	table := csv.NewWriter(os.Stdout)
 	table.Write(transactionHeader)
 	for _, t := range transactions.Values {
-		holderName := t.Remitter.HolderName
-		if len(holderName) > 30 {
-			holderName = holderName[:30]
-		} else if holderName == "" {
+		holderName := truncate(t.Remitter.HolderName, 30)
+		if holderName == "" {
 			holderName = "N/A"
 		}
 		table.Write([]string{holderName, t.Creditor.HolderName, t.BookingDate, t.BookingStatus, t.TransactionType.Text, formatAmountValue(t.Amount), t.Amount.Unit})
@@ -128,10 +126,8 @@ func printTransactionTable(transactions *comdirect.AccountTransactions) {
 	table := newTable(transactionHeader, alignLeft, alignLeft, alignLeft, alignLeft, alignLeft, alignRight)
 	table.SetCaption(fmt.Sprintf("%d out of %d", len(transactions.Values), transactions.Paging.Matches))
 	for _, t := range transactions.Values {
-		holderName := t.Remitter.HolderName
-		if len(holderName) > 30 {
-			holderName = holderName[:30]
-		} else if holderName == "" {
+		holderName := truncate(t.Remitter.HolderName, 30)
+		if holderName == "" {
 			holderName = "N/A"
 		}
 		table.Append([]string{holderName, t.Creditor.HolderName, t.BookingDate, t.BookingStatus, t.TransactionType.Text, formatAmountValue(t.Amount), t.Amount.Unit})

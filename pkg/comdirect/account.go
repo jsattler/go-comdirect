@@ -2,10 +2,8 @@ package comdirect
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"time"
 )
 
@@ -23,12 +21,13 @@ type Account struct {
 	AccountDisplayID string      `json:"accountDisplayId"`
 	Currency         string      `json:"currency"`
 	ClientID         string      `json:"clientId"`
-	AccountType      AccountType `json:"accountType"`
+	AccountType      EnumText    `json:"accountType"`
 	Iban             string      `json:"iban"`
 	CreditLimit      AmountValue `json:"creditLimit"`
 }
 
-type AccountType struct {
+// EnumText holds a unique key and its German display text.
+type EnumText struct {
 	Key  string `json:"key"`
 	Text string `json:"text"`
 }
@@ -44,98 +43,45 @@ type AccountTransactions struct {
 }
 
 type AccountTransaction struct {
-	Reference             string          `json:"reference"`
-	BookingStatus         string          `json:"bookingStatus"`
-	BookingDate           string          `json:"bookingDate"`
-	Amount                AmountValue     `json:"amount"`
-	Remitter              Remitter        `json:"remitter"`
-	Deptor                string          `json:"deptor"`
-	Creditor              Creditor        `json:"creditor"`
-	ValutaDate            string          `json:"valutaDate"`
-	DirectDebitCreditorID string          `json:"directDebitCreditorId"`
-	DirectDebitMandateID  string          `json:"directDebitMandateId"`
-	EndToEndReference     string          `json:"endToEndReference"`
-	NewTransaction        bool            `json:"newTransaction"`
-	RemittanceInfo        string          `json:"remittanceInfo"`
-	TransactionType       TransactionType `json:"transactionType"`
+	Reference     string             `json:"reference"`
+	BookingStatus string             `json:"bookingStatus"`
+	BookingDate   string             `json:"bookingDate"`
+	Amount        AmountValue        `json:"amount"`
+	Remitter      AccountInformation `json:"remitter"`
+	// The comdirect REST API spells this field "deptor".
+	Debtor                AccountInformation `json:"deptor"`
+	Creditor              AccountInformation `json:"creditor"`
+	ValutaDate            string             `json:"valutaDate"`
+	DirectDebitCreditorID string             `json:"directDebitCreditorId"`
+	DirectDebitMandateID  string             `json:"directDebitMandateId"`
+	EndToEndReference     string             `json:"endToEndReference"`
+	NewTransaction        bool               `json:"newTransaction"`
+	RemittanceInfo        string             `json:"remittanceInfo"`
+	TransactionType       EnumText           `json:"transactionType"`
 }
 
-type TransactionType struct {
-	Key  string `json:"key"`
-	Text string `json:"text"`
-}
-
-type Remitter struct {
-	HolderName string `json:"holderName"`
-}
-
-type Creditor struct {
+// AccountInformation identifies the account of a remitter, debtor or creditor.
+type AccountInformation struct {
 	HolderName string `json:"holderName"`
 	Iban       string `json:"iban"`
 	Bic        string `json:"bic"`
 }
 
 func (c *Client) Balances(ctx context.Context) (*AccountBalances, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL("/banking/clients/user/v2/accounts/balances"),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-	req = req.WithContext(ctx)
-
 	accountBalances := &AccountBalances{}
-	_, err = c.http.exchange(req, accountBalances)
+	err := c.get(ctx, "/banking/clients/user/v2/accounts/balances", nil, accountBalances)
 	return accountBalances, err
 }
 
 func (c *Client) Balance(ctx context.Context, accountId string) (*AccountBalance, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    apiURL(fmt.Sprintf("/banking/v2/accounts/%s/balances", accountId)),
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
 	accountBalance := &AccountBalance{}
-	_, err = c.http.exchange(req, accountBalance)
-
+	err := c.get(ctx, fmt.Sprintf("/banking/v2/accounts/%s/balances", accountId), nil, accountBalance)
 	return accountBalance, err
 }
 
 func (c *Client) Transactions(ctx context.Context, accountId string, options ...Options) (*AccountTransactions, error) {
-	if c.authentication == nil || c.authentication.accessToken.AccessToken == "" || c.authentication.IsExpired() {
-		return nil, errors.New("authentication is expired or not initialized")
-	}
-	info, err := requestInfoJSON(c.authentication.sessionID)
-	if err != nil {
-		log.Fatal(err)
-	}
-	url := apiURL(fmt.Sprintf("/banking/v1/accounts/%s/transactions", accountId))
-	encodeOptions(url, options)
-	req := &http.Request{
-		Method: http.MethodGet,
-		URL:    url,
-		Header: defaultHeaders(c.authentication.accessToken.AccessToken, string(info)),
-	}
-
 	tr := &AccountTransactions{}
-	_, err = c.http.exchange(req, tr)
-
+	err := c.get(ctx, fmt.Sprintf("/banking/v1/accounts/%s/transactions", accountId), options, tr)
 	return tr, err
 }
 

@@ -1,10 +1,8 @@
 package comdirect
 
 import (
-	"context"
-	"os"
+	"strings"
 	"testing"
-	"time"
 )
 
 func TestNewAuthenticator(t *testing.T) {
@@ -20,39 +18,6 @@ func TestNewAuthenticator(t *testing.T) {
 	}
 }
 
-func TestNewAuthenticator2(t *testing.T) {
-	options := &AuthOptions{
-		Username:     "",
-		Password:     "",
-		ClientId:     "",
-		ClientSecret: "",
-	}
-	authenticator := NewAuthenticator(options)
-	if authenticator.authOptions != options {
-		t.Errorf("actual AuthOptions differ from expected: %v", authenticator.authOptions)
-	}
-}
-
-func TestAuthenticator_Authenticate(t *testing.T) {
-	authenticator := AuthenticatorFromEnv()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	_, err := authenticator.Authenticate(ctx)
-	if err != nil {
-		t.Errorf("authentication failed %s", err)
-	}
-}
-
-func AuthenticatorFromEnv() *Authenticator {
-	options := &AuthOptions{
-		Username:     os.Getenv("COMDIRECT_USERNAME"),
-		Password:     os.Getenv("COMDIRECT_PASSWORD"),
-		ClientId:     os.Getenv("COMDIRECT_CLIENT_ID"),
-		ClientSecret: os.Getenv("COMDIRECT_CLIENT_SECRET"),
-	}
-	return NewAuthenticator(options)
-}
-
 func TestGenerateSessionId(t *testing.T) {
 	sessionID := generateSessionID()
 	if len(sessionID) != 32 {
@@ -64,5 +29,19 @@ func TestGenerateRequestId(t *testing.T) {
 	requestID := generateRequestID()
 	if len(requestID) != 9 {
 		t.Errorf("length of request ID is not equal to 9: %d", len(requestID))
+	}
+	if strings.Trim(requestID, "0123456789") != "" {
+		t.Errorf("request ID contains non-digit characters: %q", requestID)
+	}
+}
+
+func TestGenerateRequestId_Unique(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 100; i++ {
+		seen[generateRequestID()] = true
+	}
+	// Collisions among 100 random 9-digit numbers are very unlikely; a few would still be fine.
+	if len(seen) < 95 {
+		t.Errorf("expected request IDs to be unique, got %d distinct out of 100", len(seen))
 	}
 }
