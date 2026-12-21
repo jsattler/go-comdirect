@@ -3,6 +3,7 @@ package comdirect
 import (
 	"context"
 	"errors"
+	"net/url"
 	"time"
 )
 
@@ -66,32 +67,54 @@ type Paging struct {
 	Matches int `json:"matches"`
 }
 
+// Options holds the query parameters of a request. The zero value is ready to use.
+// A key may hold multiple values, which are sent as repeated query parameters
+// (e.g. with-attr=a&with-attr=b).
 type Options struct {
-	values Values
+	values url.Values
 }
 
-type Values map[string]string
+// NewOptions returns new, empty Options.
+func NewOptions() *Options {
+	return &Options{}
+}
 
+// Add appends the value to the values of key.
 func (o *Options) Add(key string, value string) *Options {
-	o.values[key] = value
+	if o.values == nil {
+		o.values = url.Values{}
+	}
+	o.values.Add(key, value)
 	return o
 }
 
-func EmptyOptions() Options {
-	return Options{
-		values: map[string]string{},
+// Set replaces all values of key with the given value.
+func (o *Options) Set(key string, value string) *Options {
+	if o.values == nil {
+		o.values = url.Values{}
 	}
-}
-
-func (o *Options) WithValues(values Values) *Options {
-	for k, v := range values {
-		o.values[k] = v
-	}
+	o.values.Set(key, value)
 	return o
 }
 
-func (o *Options) Values() Values {
-	return o.values
+// Del removes all values of key.
+func (o *Options) Del(key string) *Options {
+	o.values.Del(key)
+	return o
+}
+
+// Get returns the first value of key or an empty string.
+func (o *Options) Get(key string) string {
+	return o.values.Get(key)
+}
+
+// Values returns a copy of all query parameters.
+func (o *Options) Values() url.Values {
+	values := url.Values{}
+	for k, v := range o.values {
+		values[k] = append([]string(nil), v...)
+	}
+	return values
 }
 
 // NewWithAuthenticator creates a new Client with a given Authenticator

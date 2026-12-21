@@ -22,9 +22,9 @@ func document(cmd *cobra.Command, args []string) {
 	client := initClient()
 	ctx, cancel := contextWithTimeout()
 	defer cancel()
-	options := comdirect.EmptyOptions()
-	options.Add(comdirect.PagingFirstQueryKey, indexFlag)
-	options.Add(comdirect.PagingCountQueryKey, countFlag)
+	options := comdirect.NewOptions().
+		Set(comdirect.PagingFirstQueryKey, indexFlag).
+		Set(comdirect.PagingCountQueryKey, countFlag)
 	documents, err := client.Documents(ctx, options)
 	if err != nil {
 		log.Fatal(err)

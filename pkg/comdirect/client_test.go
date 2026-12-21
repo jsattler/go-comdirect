@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -70,8 +71,7 @@ func TestClient_Transactions_SendsHeadersAndOptions(t *testing.T) {
 		})
 	})
 
-	options := EmptyOptions()
-	options.Add(PagingCountQueryKey, "5")
+	options := NewOptions().Set(PagingCountQueryKey, "5")
 	transactions, err := c.Transactions(context.Background(), "acc-1", options)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -89,10 +89,56 @@ func TestClient_DepotPositions_PassesOptions(t *testing.T) {
 		writeJSON(t, w, DepotPositions{})
 	})
 
-	options := EmptyOptions()
+	var options Options
 	options.Add(WithAttrQueryKey, "instrument")
-	if _, err := c.DepotPositions(context.Background(), "depot-1", options); err != nil {
+	if _, err := c.DepotPositions(context.Background(), "depot-1", &options); err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestClient_Instrument_SendsRepeatedWithAttr(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		got := r.URL.Query()[WithAttrQueryKey]
+		want := []string{"orderDimensions", "fundDistribution"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("expected with-attr %v, got %v", want, got)
+		}
+		writeJSON(t, w, Instruments{})
+	})
+
+	options := NewOptions().
+		Add(WithAttrQueryKey, "orderDimensions").
+		Add(WithAttrQueryKey, "fundDistribution")
+	if _, err := c.Instrument(context.Background(), "DE0005428007", options, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestOptions(t *testing.T) {
+	var o Options
+	if got := o.Get(PagingCountQueryKey); got != "" {
+		t.Errorf("expected empty value on zero Options, got %q", got)
+	}
+	o.Del(PagingCountQueryKey)
+
+	o.Add(WithAttrQueryKey, "a").Add(WithAttrQueryKey, "b")
+	if got := o.Values()[WithAttrQueryKey]; !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("Add: expected [a b], got %v", got)
+	}
+
+	o.Set(WithAttrQueryKey, "c")
+	if got := o.Values()[WithAttrQueryKey]; !reflect.DeepEqual(got, []string{"c"}) {
+		t.Errorf("Set: expected [c], got %v", got)
+	}
+
+	o.Values()[WithAttrQueryKey][0] = "mutated"
+	if got := o.Get(WithAttrQueryKey); got != "c" {
+		t.Errorf("Values: expected a copy, but Options changed to %q", got)
+	}
+
+	o.Del(WithAttrQueryKey)
+	if got := o.Values(); len(got) != 0 {
+		t.Errorf("Del: expected no values, got %v", got)
 	}
 }
 
@@ -272,8 +318,7 @@ func TestClient_Instrument_PassesOptions(t *testing.T) {
 		writeJSON(t, w, Instruments{Paging: Paging{Matches: 1}, Values: []Instrument{{WKN: "542800"}}})
 	})
 
-	options := EmptyOptions()
-	options.Add(WithAttrQueryKey, "orderDimensions")
+	options := NewOptions().Add(WithAttrQueryKey, "orderDimensions")
 	instruments, err := c.Instrument(context.Background(), "DE0005428007", options)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

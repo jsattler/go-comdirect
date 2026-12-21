@@ -94,14 +94,14 @@ type Execution struct {
 }
 
 // Dimensions retrieves the trading venues and order options, optionally filtered for an instrument.
-func (c *Client) Dimensions(ctx context.Context, options ...Options) (*Dimensions, error) {
+func (c *Client) Dimensions(ctx context.Context, options ...*Options) (*Dimensions, error) {
 	dimensions := &Dimensions{}
 	err := c.get(ctx, "/brokerage/v3/orders/dimensions", options, dimensions)
 	return dimensions, err
 }
 
 // Orders retrieves all orders for a depot specified by its ID.
-func (c *Client) Orders(ctx context.Context, depotID string, options ...Options) (*Orders, error) {
+func (c *Client) Orders(ctx context.Context, depotID string, options ...*Options) (*Orders, error) {
 	orders := &Orders{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID), options, orders)
 	return orders, err
