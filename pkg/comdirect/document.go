@@ -44,7 +44,7 @@ func (c *Client) Documents(ctx context.Context, options ...*Options) (*Documents
 
 func (c *Client) DownloadDocument(ctx context.Context, document *Document, folder string) error {
 	if !c.IsAuthenticated() {
-		return errNotAuthenticated
+		return ErrNotAuthenticated
 	}
 	info, err := requestInfoJSON(c.authentication.sessionID)
 	if err != nil {

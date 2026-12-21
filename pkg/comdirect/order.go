@@ -5,10 +5,6 @@ import (
 	"fmt"
 )
 
-const (
-	CLIENT_NOT_AUTHENTICATED = "client is not authenticated"
-)
-
 type Dimension struct {
 	Venues []Venue `json:"venues"`
 }

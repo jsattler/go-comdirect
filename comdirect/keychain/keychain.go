@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/zalando/go-keyring"
-	"log"
 	"time"
 )
 
@@ -32,7 +31,7 @@ func StoreAuthentication(authentication *comdirect.Authentication) error {
 
 	byteJson, err := json.Marshal(accessToken)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	if err := keyring.Set(servicePrefix+"accessToken", user, string(byteJson)); err != nil {

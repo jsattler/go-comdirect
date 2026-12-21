@@ -173,8 +173,8 @@ func TestClient_NotAuthenticated(t *testing.T) {
 	})
 	c.authentication = nil
 
-	if _, err := c.Depots(context.Background()); !errors.Is(err, errNotAuthenticated) {
-		t.Errorf("expected errNotAuthenticated, got %v", err)
+	if _, err := c.Depots(context.Background()); !errors.Is(err, ErrNotAuthenticated) {
+		t.Errorf("expected ErrNotAuthenticated, got %v", err)
 	}
 }
 
@@ -297,13 +297,44 @@ func TestDocumentFileName(t *testing.T) {
 	}
 }
 
+func TestAccountTransactions_FilterSince(t *testing.T) {
+	transactions := &AccountTransactions{Values: []AccountTransaction{
+		{Reference: "pending", BookingStatus: "NOTBOOKED"},
+		{Reference: "new", BookingStatus: "BOOKED", BookingDate: "2026-02-01"},
+		{Reference: "old", BookingStatus: "BOOKED", BookingDate: "2025-12-31"},
+		{Reference: "same-day", BookingStatus: "BOOKED", BookingDate: "2026-01-01"},
+	}}
+
+	filtered, err := transactions.FilterSince(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var got []string
+	for _, v := range filtered.Values {
+		got = append(got, v.Reference)
+	}
+	if want := []string{"new", "same-day"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("expected %v, got %v", want, got)
+	}
+}
+
+func TestAccountTransactions_FilterSince_InvalidDate(t *testing.T) {
+	transactions := &AccountTransactions{Values: []AccountTransaction{
+		{Reference: "ref-1", BookingStatus: "BOOKED", BookingDate: "31.01.2026"},
+	}}
+
+	if _, err := transactions.FilterSince(time.Now()); err == nil {
+		t.Fatal("expected an error for an invalid booking date, got nil")
+	}
+}
+
 func TestClient_RefreshAndRevoke_WithoutAuthentication(t *testing.T) {
 	c := NewWithAuthOptions(&AuthOptions{})
-	if _, err := c.Refresh(context.Background()); !errors.Is(err, errNotAuthenticated) {
-		t.Errorf("Refresh: expected errNotAuthenticated, got %v", err)
+	if _, err := c.Refresh(context.Background()); !errors.Is(err, ErrNotAuthenticated) {
+		t.Errorf("Refresh: expected ErrNotAuthenticated, got %v", err)
 	}
-	if err := c.Revoke(context.Background()); !errors.Is(err, errNotAuthenticated) {
-		t.Errorf("Revoke: expected errNotAuthenticated, got %v", err)
+	if err := c.Revoke(context.Background()); !errors.Is(err, ErrNotAuthenticated) {
+		t.Errorf("Revoke: expected ErrNotAuthenticated, got %v", err)
 	}
 }
 
