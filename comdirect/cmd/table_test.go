@@ -27,3 +27,21 @@ func TestTableRender(t *testing.T) {
 		t.Errorf("unexpected output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestTruncate(t *testing.T) {
+	tests := []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"short", 30, "short"},
+		{"exactly", 7, "exactly"},
+		{"Müller GmbH", 3, "Mül"},
+		{"", 5, ""},
+	}
+	for _, tt := range tests {
+		if got := truncate(tt.in, tt.n); got != tt.want {
+			t.Errorf("truncate(%q, %d) = %q, want %q", tt.in, tt.n, got, tt.want)
+		}
+	}
+}

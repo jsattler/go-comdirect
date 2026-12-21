@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -78,10 +79,10 @@ func printDocumentTable(documents *comdirect.Documents) {
 	table.SetCaption(fmt.Sprintf("%d out of %d", len(documents.Values), documents.Paging.Matches))
 	for _, d := range documents.Values {
 		name := strings.ReplaceAll(d.Name, " ", "-")
-		if len(name) > 30 {
-			name = name[:30]
+		if utf8.RuneCountInString(name) > 30 {
+			name = truncate(name, 30) + "..."
 		}
-		table.Append([]string{d.DocumentID, name + "...", d.DateCreation, fmt.Sprintf("%t", d.DocumentMetaData.AlreadyRead), d.MimeType})
+		table.Append([]string{d.DocumentID, name, d.DateCreation, fmt.Sprintf("%t", d.DocumentMetaData.AlreadyRead), d.MimeType})
 	}
 	table.Render()
 }

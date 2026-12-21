@@ -114,3 +114,11 @@ func pad(s string, width int, align alignment) string {
 		return s + strings.Repeat(" ", space)
 	}
 }
+
+// truncate shortens s to at most n characters without splitting multi-byte characters.
+func truncate(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}

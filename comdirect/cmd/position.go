@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
+	"log"
 	"os"
 )
 
@@ -23,7 +24,7 @@ func position(cmd *cobra.Command, args []string) {
 
 	positions, err := client.DepotPositions(ctx, args[0])
 	if err != nil {
-		return
+		log.Fatal(err)
 	}
 	switch formatFlag {
 	case "json":
