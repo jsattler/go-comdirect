@@ -35,19 +35,6 @@ type OrderType struct {
 	TradingRestrictions []string `json:"tradingRestrictions"`
 }
 
-type OrderRequest struct {
-	DepotID      string      `json:"depotId,omitempty"`
-	OrderID      string      `json:"orderId,omitempty"`
-	Side         string      `json:"side"`
-	InstrumentID string      `json:"instrumentId"`
-	OrderType    string      `json:"orderType"`
-	Quantity     AmountValue `json:"quantity"`
-	VenueID      string      `json:"venueId"`
-	Limit        AmountValue `json:"limit"`
-	ValidityType string      `json:"validityType"`
-	Validity     string      `json:"validity"`
-}
-
 type Orders struct {
 	Paging Paging  `json:"paging"`
 	Values []Order `json:"values"`
@@ -105,40 +92,4 @@ func (c *Client) Orders(ctx context.Context, depotID string, options ...*Options
 	orders := &Orders{}
 	err := c.get(ctx, fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID), options, orders)
 	return orders, err
-}
-
-func (c *Client) Order(orderID string) {
-
-}
-
-func (c *Client) CreateOrder(order OrderRequest, tan string) {
-	// TODO
-}
-
-func (c *Client) UpdateOrder(orderID string, tan string) {
-	// TODO
-}
-
-func (c *Client) DeleteOrder(orderID string, tan string) {
-	// TODO
-}
-
-func (c *Client) PreValidateOrder() {
-	// TODO
-}
-
-func (c *Client) ValidateOrder() {
-	// TODO
-}
-
-func (c *Client) ExAnteOrder() {
-	// TODO
-}
-
-func (c *Client) ValidateOrderUpdate(order OrderRequest) {
-	// TODO
-}
-
-func (c *Client) ValidateOrderDeletion(orderID string) {
-	// TODO
 }
