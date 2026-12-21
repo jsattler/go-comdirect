@@ -116,7 +116,7 @@ func TestClient_Orders_ReturnsError(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 
-	if _, err := c.Orders("depot-1"); err == nil {
+	if _, err := c.Orders(context.Background(), "depot-1"); err == nil {
 		t.Fatal("expected an error, got nil")
 	}
 }
@@ -220,7 +220,7 @@ func TestAuthenticator_Refresh_KeepsTokenOnFailure(t *testing.T) {
 	})
 
 	auth := NewAuthentication(AccessToken{AccessToken: "old", RefreshToken: "refresh"}, "session", time.Now())
-	refreshed, err := authenticator.Refresh(*auth)
+	refreshed, err := authenticator.Refresh(context.Background(), *auth)
 	if err == nil {
 		t.Fatal("expected an error, got nil")
 	}
@@ -253,10 +253,47 @@ func TestDocumentFileName(t *testing.T) {
 
 func TestClient_RefreshAndRevoke_WithoutAuthentication(t *testing.T) {
 	c := NewWithAuthOptions(&AuthOptions{})
-	if _, err := c.Refresh(); !errors.Is(err, errNotAuthenticated) {
+	if _, err := c.Refresh(context.Background()); !errors.Is(err, errNotAuthenticated) {
 		t.Errorf("Refresh: expected errNotAuthenticated, got %v", err)
 	}
-	if err := c.Revoke(); !errors.Is(err, errNotAuthenticated) {
+	if err := c.Revoke(context.Background()); !errors.Is(err, errNotAuthenticated) {
 		t.Errorf("Revoke: expected errNotAuthenticated, got %v", err)
+	}
+}
+
+func TestClient_Instrument_PassesOptions(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/brokerage/v1/instruments/DE0005428007" {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		if got := r.URL.Query().Get(WithAttrQueryKey); got != "orderDimensions" {
+			t.Errorf("expected with-attr=orderDimensions, got %q", got)
+		}
+		writeJSON(t, w, Instruments{Paging: Paging{Matches: 1}, Values: []Instrument{{WKN: "542800"}}})
+	})
+
+	options := EmptyOptions()
+	options.Add(WithAttrQueryKey, "orderDimensions")
+	instruments, err := c.Instrument(context.Background(), "DE0005428007", options)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if instruments.Paging.Matches != 1 || len(instruments.Values) != 1 || instruments.Values[0].WKN != "542800" {
+		t.Errorf("unexpected instruments: %+v", instruments)
+	}
+}
+
+func TestClient_DimensionsAndOrders_UseContext(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("no request expected with a cancelled context")
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Dimensions(ctx); err == nil {
+		t.Error("Dimensions: expected an error for a cancelled context, got nil")
+	}
+	if _, err := c.Orders(ctx, "depot-1"); err == nil {
+		t.Error("Orders: expected an error for a cancelled context, got nil")
 	}
 }

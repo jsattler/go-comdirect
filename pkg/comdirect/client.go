@@ -144,14 +144,14 @@ func (c *Client) IsAuthenticated() bool {
 }
 
 // Revoke uses the underlying Authenticator to revoke an access token.
-func (c *Client) Revoke() error {
+func (c *Client) Revoke(ctx context.Context) error {
 	if c.authenticator == nil {
 		return errors.New("authenticator cannot be nil")
 	}
 	if c.authentication == nil {
 		return errNotAuthenticated
 	}
-	err := c.authenticator.Revoke(*c.authentication)
+	err := c.authenticator.Revoke(ctx, *c.authentication)
 	if err != nil {
 		return err
 	}
@@ -160,14 +160,14 @@ func (c *Client) Revoke() error {
 }
 
 // Refresh uses the underlying Authenticator to refresh an access token.
-func (c *Client) Refresh() (*Authentication, error) {
+func (c *Client) Refresh(ctx context.Context) (*Authentication, error) {
 	if c.authenticator == nil {
 		return nil, errors.New("authenticator cannot be nil")
 	}
 	if c.authentication == nil {
 		return nil, errNotAuthenticated
 	}
-	authentication, err := c.authenticator.Refresh(*c.authentication)
+	authentication, err := c.authenticator.Refresh(ctx, *c.authentication)
 	if err != nil {
 		return nil, err
 	}

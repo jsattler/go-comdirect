@@ -26,13 +26,13 @@ func TestClient_Balances(t *testing.T) {
 
 	fmt.Printf("%+v\n", balances)
 
-	auth, err = client.Refresh()
+	auth, err = client.Refresh(ctx)
 	if err != nil {
 		return
 	}
 	fmt.Printf("%+v\n", auth)
 
-	err = client.Revoke()
+	err = client.Revoke(ctx)
 	if err != nil {
 		return
 	}

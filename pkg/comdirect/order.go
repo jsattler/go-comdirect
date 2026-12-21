@@ -103,16 +103,18 @@ type Execution struct {
 	ExecutionTimestamp string      `json:"executionTimestamp"`
 }
 
-func (c *Client) Dimensions() ([]Dimension, error) {
+// Dimensions retrieves the trading venues and order options, optionally filtered for an instrument.
+func (c *Client) Dimensions(ctx context.Context, options ...Options) (*Dimensions, error) {
 	dimensions := &Dimensions{}
-	err := c.get(context.Background(), "/brokerage/v3/orders/dimensions", nil, dimensions)
-	return dimensions.Values, err
+	err := c.get(ctx, "/brokerage/v3/orders/dimensions", options, dimensions)
+	return dimensions, err
 }
 
-func (c *Client) Orders(depotID string) ([]Order, error) {
+// Orders retrieves all orders for a depot specified by its ID.
+func (c *Client) Orders(ctx context.Context, depotID string, options ...Options) (*Orders, error) {
 	orders := &Orders{}
-	err := c.get(context.Background(), fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID), nil, orders)
-	return orders.Values, err
+	err := c.get(ctx, fmt.Sprintf("/brokerage/depots/%s/v3/orders", depotID), options, orders)
+	return orders, err
 }
 
 func (c *Client) Order(orderID string) {

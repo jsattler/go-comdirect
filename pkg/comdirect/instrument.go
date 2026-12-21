@@ -16,6 +16,7 @@ type Instrument struct {
 }
 
 type Instruments struct {
+	Paging Paging       `json:"paging"`
 	Values []Instrument `json:"values"`
 }
 
@@ -30,8 +31,8 @@ type StaticData struct {
 }
 
 // Instrument retrieves instrument information by WKN, ISIN or mnemonic
-func (c *Client) Instrument(instrument string) ([]Instrument, error) {
+func (c *Client) Instrument(ctx context.Context, instrument string, options ...Options) (*Instruments, error) {
 	instruments := &Instruments{}
-	err := c.get(context.Background(), fmt.Sprintf("/brokerage/v1/instruments/%s", instrument), nil, instruments)
-	return instruments.Values, err
+	err := c.get(ctx, fmt.Sprintf("/brokerage/v1/instruments/%s", instrument), options, instruments)
+	return instruments, err
 }

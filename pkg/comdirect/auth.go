@@ -167,7 +167,7 @@ func (a *Authenticator) Authenticate(ctx context.Context) (*Authentication, erro
 	}, err
 }
 
-func (a *Authenticator) Refresh(auth Authentication) (Authentication, error) {
+func (a *Authenticator) Refresh(ctx context.Context, auth Authentication) (Authentication, error) {
 	encoded := url.Values{
 		"grant_type":    {RefreshTokenGrantType},
 		"client_id":     {a.authOptions.ClientId},
@@ -185,6 +185,7 @@ func (a *Authenticator) Refresh(auth Authentication) (Authentication, error) {
 		},
 		Body: body,
 	}
+	req = req.WithContext(ctx)
 
 	var accessToken AccessToken
 	if _, err := a.http.exchange(req, &accessToken); err != nil {
@@ -196,7 +197,7 @@ func (a *Authenticator) Refresh(auth Authentication) (Authentication, error) {
 	return auth, nil
 }
 
-func (a *Authenticator) Revoke(auth Authentication) error {
+func (a *Authenticator) Revoke(ctx context.Context, auth Authentication) error {
 
 	req := &http.Request{
 		Method: http.MethodDelete,
@@ -207,6 +208,7 @@ func (a *Authenticator) Revoke(auth Authentication) error {
 			http.CanonicalHeaderKey(AuthorizationHeaderKey): {BearerPrefix + auth.accessToken.AccessToken},
 		},
 	}
+	req = req.WithContext(ctx)
 	response, err := a.http.do(req)
 	if err != nil {
 		return fmt.Errorf("could not revoke access token: %w", err)

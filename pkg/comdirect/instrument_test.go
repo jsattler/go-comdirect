@@ -23,10 +23,10 @@ func TestClient_Instrument(t *testing.T) {
 		return
 	}
 
-	instruments, err := client.Instrument("865985")
+	instruments, err := client.Instrument(ctx, "865985")
 	if err != nil {
-		t.Errorf("failed to retrieve instruments: %s", err)
+		t.Fatalf("failed to retrieve instruments: %s", err)
 	}
 
-	fmt.Printf("successfully retrieved instrument:\n%+v", instruments[0])
+	fmt.Printf("successfully retrieved instruments:\n%+v", instruments.Values)
 }

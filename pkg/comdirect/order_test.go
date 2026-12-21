@@ -23,10 +23,10 @@ func TestClient_Dimensions(t *testing.T) {
 		return
 	}
 
-	instruments, err := client.Dimensions()
+	dimensions, err := client.Dimensions(ctx)
 	if err != nil {
-		t.Errorf("failed to retrieve instruments: %s", err)
+		t.Fatalf("failed to retrieve dimensions: %s", err)
 	}
 
-	fmt.Printf("successfully retrieved instrument:\n%+v", instruments[0])
+	fmt.Printf("successfully retrieved dimensions:\n%+v", dimensions.Values)
 }
