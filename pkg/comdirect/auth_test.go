@@ -3,6 +3,7 @@ package comdirect
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNewAuthenticator(t *testing.T) {
@@ -15,6 +16,20 @@ func TestNewAuthenticator(t *testing.T) {
 	authenticator := NewAuthenticator(options)
 	if authenticator.authOptions != options {
 		t.Errorf("actual AuthOptions differ from expected: %v", authenticator.authOptions)
+	}
+}
+
+func TestAuthentication_LoginTimeAndExpiresAt(t *testing.T) {
+	login := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	auth := NewAuthentication(AccessToken{ExpiresIn: 600}, "session", login)
+	if !auth.LoginTime().Equal(login) {
+		t.Errorf("expected login time %s, got %s", login, auth.LoginTime())
+	}
+	if want := login.Add(10 * time.Minute); !auth.ExpiresAt().Equal(want) {
+		t.Errorf("expected expiry %s, got %s", want, auth.ExpiresAt())
+	}
+	if !auth.IsExpired() {
+		t.Error("expected an authentication from 2026-01-02 to be expired")
 	}
 }
 

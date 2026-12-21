@@ -8,24 +8,7 @@ import (
 )
 
 const (
-	HttpRequestInfoHeaderKey        = "X-Http-Request-Info"
-	OnceAuthenticationInfoHeaderKey = "X-Once-Authentication-Info"
-	OnceAuthenticationHeaderKey     = "X-Once-Authentication"
-	AuthorizationHeaderKey          = "Authorization"
-	ContentTypeHeaderKey            = "Content-Type"
-	AcceptHeaderKey                 = "Accept"
-
-	Host           = "api.comdirect.de"
-	ApiPath        = "/api"
-	OAuthTokenPath = "/oauth/token"
-
-	PasswordGrantType     = "password"
-	SecondaryGrantType    = "cd_secondary"
-	RefreshTokenGrantType = "refresh_token"
-
 	DefaultHttpTimeout = time.Second * 30
-	HttpsScheme        = "https"
-	BearerPrefix       = "Bearer "
 
 	PagingFirstQueryKey          = "paging-first"
 	PagingCountQueryKey          = "paging-count"
@@ -53,7 +36,7 @@ const (
 
 type Client struct {
 	authenticator  *Authenticator
-	http           *HTTPClient
+	http           *httpClient
 	authentication *Authentication
 }
 
@@ -163,7 +146,8 @@ func (c *Client) SetAuthentication(auth *Authentication) error {
 	return nil
 }
 
-func (c *Client) GetAuthentication() *Authentication {
+// Authentication returns the current Authentication or nil if the Client is not authenticated.
+func (c *Client) Authentication() *Authentication {
 	return c.authentication
 }
 

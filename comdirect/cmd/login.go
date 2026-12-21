@@ -76,7 +76,5 @@ func login(cmd *cobra.Command, args []string) {
 	}
 
 	fmt.Printf("Successfully logged in - the session will expire in 10 minutes (%s)\n",
-		authentication.ExpiryTime().
-			Add(time.Duration(authentication.AccessToken().ExpiresIn)*time.Second).
-			Format(time.RFC3339))
+		authentication.ExpiresAt().Format(time.RFC3339))
 }

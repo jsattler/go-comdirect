@@ -19,7 +19,7 @@ import (
 // the authentication flow was successful. Authenticator is using golang's default http.Client.
 type Authenticator struct {
 	authOptions *AuthOptions
-	http        *HTTPClient
+	http        *httpClient
 }
 
 // authContext encapsulates the state that is passed through the comdirect authentication flow.
@@ -123,8 +123,14 @@ func (a *Authentication) SessionID() string {
 	return a.sessionID
 }
 
-func (a *Authentication) ExpiryTime() time.Time {
+// LoginTime returns the time at which the access token was issued or last refreshed.
+func (a *Authentication) LoginTime() time.Time {
 	return a.time
+}
+
+// ExpiresAt returns the time at which the access token expires.
+func (a *Authentication) ExpiresAt() time.Time {
+	return a.time.Add(time.Duration(a.accessToken.ExpiresIn) * time.Second)
 }
 
 // Authenticate authenticates against the comdirect REST API.
@@ -169,7 +175,7 @@ func (a *Authenticator) Authenticate(ctx context.Context) (*Authentication, erro
 
 func (a *Authenticator) Refresh(ctx context.Context, auth Authentication) (Authentication, error) {
 	encoded := url.Values{
-		"grant_type":    {RefreshTokenGrantType},
+		"grant_type":    {refreshTokenGrantType},
 		"client_id":     {a.authOptions.ClientId},
 		"client_secret": {a.authOptions.ClientSecret},
 		"refresh_token": {auth.accessToken.RefreshToken},
@@ -178,10 +184,10 @@ func (a *Authenticator) Refresh(ctx context.Context, auth Authentication) (Authe
 	body := io.NopCloser(strings.NewReader(encoded))
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    a.http.url(OAuthTokenPath),
+		URL:    a.http.url(oauthTokenPath),
 		Header: http.Header{
-			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
-			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
+			http.CanonicalHeaderKey(acceptHeaderKey):      {mediatype.ApplicationJson},
+			http.CanonicalHeaderKey(contentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
 		},
 		Body: body,
 	}
@@ -201,11 +207,11 @@ func (a *Authenticator) Revoke(ctx context.Context, auth Authentication) error {
 
 	req := &http.Request{
 		Method: http.MethodDelete,
-		URL:    a.http.url(OAuthTokenPath),
+		URL:    a.http.url(oauthTokenPath),
 		Header: http.Header{
-			http.CanonicalHeaderKey(AcceptHeaderKey):        {mediatype.ApplicationJson},
-			http.CanonicalHeaderKey(ContentTypeHeaderKey):   {mediatype.XWWWFormUrlEncoded},
-			http.CanonicalHeaderKey(AuthorizationHeaderKey): {BearerPrefix + auth.accessToken.AccessToken},
+			http.CanonicalHeaderKey(acceptHeaderKey):        {mediatype.ApplicationJson},
+			http.CanonicalHeaderKey(contentTypeHeaderKey):   {mediatype.XWWWFormUrlEncoded},
+			http.CanonicalHeaderKey(authorizationHeaderKey): {bearerPrefix + auth.accessToken.AccessToken},
 		},
 	}
 	req = req.WithContext(ctx)
@@ -217,8 +223,7 @@ func (a *Authenticator) Revoke(ctx context.Context, auth Authentication) error {
 }
 
 func (a *Authentication) IsExpired() bool {
-	expiresIn := time.Duration(a.accessToken.ExpiresIn)
-	return a.time.Add(expiresIn * time.Second).Before(time.Now())
+	return a.ExpiresAt().Before(time.Now())
 }
 
 // Step 2.1
@@ -227,7 +232,7 @@ func (a *Authenticator) passwordGrant(ctx context.Context, options *AuthOptions)
 	urlEncoded := url.Values{
 		"username":      {options.Username},
 		"password":      {options.Password},
-		"grant_type":    {PasswordGrantType},
+		"grant_type":    {passwordGrantType},
 		"client_id":     {options.ClientId},
 		"client_secret": {options.ClientSecret},
 	}.Encode()
@@ -235,10 +240,10 @@ func (a *Authenticator) passwordGrant(ctx context.Context, options *AuthOptions)
 	body := io.NopCloser(strings.NewReader(urlEncoded))
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    a.http.url(OAuthTokenPath),
+		URL:    a.http.url(oauthTokenPath),
 		Header: http.Header{
-			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
-			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
+			http.CanonicalHeaderKey(acceptHeaderKey):      {mediatype.ApplicationJson},
+			http.CanonicalHeaderKey(contentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
 		},
 		Body: body,
 	}
@@ -269,10 +274,10 @@ func (a *Authenticator) fetchSessionStatus(ctx context.Context, authCtx authCont
 		Method: http.MethodGet,
 		URL:    a.http.url("/api/session/clients/user/v1/sessions"),
 		Header: http.Header{
-			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
-			AcceptHeaderKey:          {mediatype.ApplicationJson},
-			ContentTypeHeaderKey:     {mediatype.ApplicationJson},
-			HttpRequestInfoHeaderKey: {string(requestInfoJSON)},
+			authorizationHeaderKey:   {bearerPrefix + authCtx.accessToken.AccessToken},
+			acceptHeaderKey:          {mediatype.ApplicationJson},
+			contentTypeHeaderKey:     {mediatype.ApplicationJson},
+			httpRequestInfoHeaderKey: {string(requestInfoJSON)},
 		},
 	}
 	req = req.WithContext(ctx)
@@ -312,10 +317,10 @@ func (a *Authenticator) validateSessionTan(ctx context.Context, authCtx authCont
 		Method: http.MethodPost,
 		URL:    a.http.url(path),
 		Header: http.Header{
-			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
-			AcceptHeaderKey:          {mediatype.ApplicationJson},
-			ContentTypeHeaderKey:     {mediatype.ApplicationJson},
-			HttpRequestInfoHeaderKey: {string(JSONRequestInfo)},
+			authorizationHeaderKey:   {bearerPrefix + authCtx.accessToken.AccessToken},
+			acceptHeaderKey:          {mediatype.ApplicationJson},
+			contentTypeHeaderKey:     {mediatype.ApplicationJson},
+			httpRequestInfoHeaderKey: {string(JSONRequestInfo)},
 		},
 		Body: body,
 	}
@@ -326,7 +331,7 @@ func (a *Authenticator) validateSessionTan(ctx context.Context, authCtx authCont
 		return authCtx, err
 	}
 
-	jsonOnceAuthInfo := res.Header.Get(OnceAuthenticationInfoHeaderKey)
+	jsonOnceAuthInfo := res.Header.Get(onceAuthenticationInfoHeaderKey)
 	if jsonOnceAuthInfo == "" {
 		return authCtx, errors.New("x-once-authentication-info header missing in response")
 	}
@@ -355,11 +360,11 @@ func (a *Authenticator) activateSessionTan(ctx context.Context, authCtx authCont
 		Method: http.MethodPatch,
 		URL:    a.http.url(path),
 		Header: http.Header{
-			AuthorizationHeaderKey:          {BearerPrefix + authCtx.accessToken.AccessToken},
-			AcceptHeaderKey:                 {mediatype.ApplicationJson},
-			ContentTypeHeaderKey:            {mediatype.ApplicationJson},
-			HttpRequestInfoHeaderKey:        {string(requestInfoJSON)},
-			OnceAuthenticationInfoHeaderKey: {onceAuthInfoHeader},
+			authorizationHeaderKey:          {bearerPrefix + authCtx.accessToken.AccessToken},
+			acceptHeaderKey:                 {mediatype.ApplicationJson},
+			contentTypeHeaderKey:            {mediatype.ApplicationJson},
+			httpRequestInfoHeaderKey:        {string(requestInfoJSON)},
+			onceAuthenticationInfoHeaderKey: {onceAuthInfoHeader},
 		},
 		Body: io.NopCloser(strings.NewReader(string(JSONSession))),
 	}
@@ -379,17 +384,17 @@ func (a *Authenticator) secondaryFlow(ctx context.Context, authCtx authContext) 
 
 	body := url.Values{
 		"token":         {authCtx.accessToken.AccessToken},
-		"grant_type":    {SecondaryGrantType},
+		"grant_type":    {secondaryGrantType},
 		"client_id":     {a.authOptions.ClientId},
 		"client_secret": {a.authOptions.ClientSecret},
 	}.Encode()
 
 	req := &http.Request{
 		Method: http.MethodPost,
-		URL:    a.http.url(OAuthTokenPath),
+		URL:    a.http.url(oauthTokenPath),
 		Header: http.Header{
-			http.CanonicalHeaderKey(AcceptHeaderKey):      {mediatype.ApplicationJson},
-			http.CanonicalHeaderKey(ContentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
+			http.CanonicalHeaderKey(acceptHeaderKey):      {mediatype.ApplicationJson},
+			http.CanonicalHeaderKey(contentTypeHeaderKey): {mediatype.XWWWFormUrlEncoded},
 		},
 		Body: io.NopCloser(strings.NewReader(body)),
 	}
@@ -410,10 +415,10 @@ func (a *Authenticator) checkAuthenticationStatus(ctx context.Context, authCtx a
 		Method: http.MethodGet,
 		URL:    a.http.url(authCtx.onceAuthInfo.Link.Href),
 		Header: http.Header{
-			AuthorizationHeaderKey:   {BearerPrefix + authCtx.accessToken.AccessToken},
-			AcceptHeaderKey:          {mediatype.ApplicationJson},
-			ContentTypeHeaderKey:     {mediatype.ApplicationJson},
-			HttpRequestInfoHeaderKey: {string(requestInfoJson)},
+			authorizationHeaderKey:   {bearerPrefix + authCtx.accessToken.AccessToken},
+			acceptHeaderKey:          {mediatype.ApplicationJson},
+			contentTypeHeaderKey:     {mediatype.ApplicationJson},
+			httpRequestInfoHeaderKey: {string(requestInfoJson)},
 		},
 	}
 	req = req.WithContext(ctx)
