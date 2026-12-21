@@ -95,6 +95,9 @@ type authStatus struct {
 	Status           string `json:"status"`
 }
 
+// authStatusPollInterval is how often the status of a pending login is checked.
+var authStatusPollInterval = 3 * time.Second
+
 // NewAuthenticator creates a new Authenticator by passing AuthOptions
 // and an http.Client with a timeout of DefaultHttpTimeout.
 func NewAuthenticator(options *AuthOptions) *Authenticator {
@@ -415,11 +418,10 @@ func (a *Authenticator) checkAuthenticationStatus(ctx context.Context, authCtx a
 
 	for {
 		select {
-		// Poll authentication status every 3 seconds
-		case <-time.After(3 * time.Second):
-			response, err := a.http.send(req)
+		case <-time.After(authStatusPollInterval):
+			response, err := a.http.do(req)
 			if err != nil {
-				return authCtx, err
+				return authCtx, fmt.Errorf("failed to check authentication status: %w", err)
 			}
 			var authStatus authStatus
 			err = json.NewDecoder(response.Body).Decode(&authStatus)

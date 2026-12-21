@@ -148,6 +148,9 @@ func (c *Client) Revoke() error {
 	if c.authenticator == nil {
 		return errors.New("authenticator cannot be nil")
 	}
+	if c.authentication == nil {
+		return errNotAuthenticated
+	}
 	err := c.authenticator.Revoke(*c.authentication)
 	if err != nil {
 		return err
@@ -160,6 +163,9 @@ func (c *Client) Revoke() error {
 func (c *Client) Refresh() (*Authentication, error) {
 	if c.authenticator == nil {
 		return nil, errors.New("authenticator cannot be nil")
+	}
+	if c.authentication == nil {
+		return nil, errNotAuthenticated
 	}
 	authentication, err := c.authenticator.Refresh(*c.authentication)
 	if err != nil {

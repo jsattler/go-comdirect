@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestAuthenticator_Authenticate(t *testing.T) {
+func TestAuthenticator_Authenticate_Live(t *testing.T) {
 	authenticator := AuthenticatorFromEnv()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/jsattler/go-comdirect/internal/mediatype"
 )
@@ -71,9 +74,7 @@ func (c *Client) DownloadDocument(ctx context.Context, document *Document, folde
 		}
 	}
 
-	ext := strings.Split(document.MimeType, "/")
-	fileName := strings.ReplaceAll(document.Name, " ", "_")
-	file, err := os.Create(folder + "/" + document.DateCreation + "-" + fileName + "." + ext[1])
+	file, err := os.Create(filepath.Join(folder, documentFileName(document)))
 	if err != nil {
 		return err
 	}
@@ -83,4 +84,31 @@ func (c *Client) DownloadDocument(ctx context.Context, document *Document, folde
 		return err
 	}
 	return file.Close()
+}
+
+// documentFileName builds a file name of the form {dateCreation}-{name}.{ext} that is safe
+// to use as a single path element, as document names may contain characters like '/'.
+func documentFileName(document *Document) string {
+	name := sanitizeFileName(document.DateCreation + "-" + document.Name)
+	mediaType, _, err := mime.ParseMediaType(document.MimeType)
+	if err != nil {
+		return name
+	}
+	_, subtype, ok := strings.Cut(mediaType, "/")
+	if !ok || subtype == "" {
+		return name
+	}
+	return name + "." + sanitizeFileName(subtype)
+}
+
+func sanitizeFileName(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == ' ':
+			return '_'
+		case unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r):
+			return '_'
+		}
+		return r
+	}, s)
 }

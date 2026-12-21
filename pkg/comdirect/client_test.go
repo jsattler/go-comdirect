@@ -228,3 +228,35 @@ func TestAuthenticator_Refresh_KeepsTokenOnFailure(t *testing.T) {
 		t.Errorf("expected the old access token to be kept, got %q", refreshed.AccessToken().AccessToken)
 	}
 }
+
+func TestDocumentFileName(t *testing.T) {
+	tests := []struct {
+		name     string
+		document Document
+		want     string
+	}{
+		{"pdf", Document{Name: "Monthly Statement", DateCreation: "2026-01-31", MimeType: "application/pdf"}, "2026-01-31-Monthly_Statement.pdf"},
+		{"keeps umlauts", Document{Name: "Steuerbescheinigung Müller", DateCreation: "2026-01-31", MimeType: "application/pdf"}, "2026-01-31-Steuerbescheinigung_Müller.pdf"},
+		{"path separators", Document{Name: "../../etc/passwd", DateCreation: "2026-01-31", MimeType: "text/html"}, "2026-01-31-.._.._etc_passwd.html"},
+		{"media type parameters", Document{Name: "x", DateCreation: "2026-01-31", MimeType: "text/html; charset=utf-8"}, "2026-01-31-x.html"},
+		{"invalid media type", Document{Name: "x", DateCreation: "2026-01-31", MimeType: "pdf"}, "2026-01-31-x"},
+		{"empty media type", Document{Name: "x", DateCreation: "2026-01-31"}, "2026-01-31-x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := documentFileName(&tt.document); got != tt.want {
+				t.Errorf("documentFileName() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestClient_RefreshAndRevoke_WithoutAuthentication(t *testing.T) {
+	c := NewWithAuthOptions(&AuthOptions{})
+	if _, err := c.Refresh(); !errors.Is(err, errNotAuthenticated) {
+		t.Errorf("Refresh: expected errNotAuthenticated, got %v", err)
+	}
+	if err := c.Revoke(); !errors.Is(err, errNotAuthenticated) {
+		t.Errorf("Revoke: expected errNotAuthenticated, got %v", err)
+	}
+}

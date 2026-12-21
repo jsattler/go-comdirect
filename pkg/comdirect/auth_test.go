@@ -1,6 +1,7 @@
 package comdirect
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -28,5 +29,19 @@ func TestGenerateRequestId(t *testing.T) {
 	requestID := generateRequestID()
 	if len(requestID) != 9 {
 		t.Errorf("length of request ID is not equal to 9: %d", len(requestID))
+	}
+	if strings.Trim(requestID, "0123456789") != "" {
+		t.Errorf("request ID contains non-digit characters: %q", requestID)
+	}
+}
+
+func TestGenerateRequestId_Unique(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 100; i++ {
+		seen[generateRequestID()] = true
+	}
+	// Collisions among 100 random 9-digit numbers are very unlikely; a few would still be fine.
+	if len(seen) < 95 {
+		t.Errorf("expected request IDs to be unique, got %d distinct out of 100", len(seen))
 	}
 }

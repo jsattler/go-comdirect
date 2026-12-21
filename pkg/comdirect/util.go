@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/url"
 	"time"
@@ -89,10 +90,13 @@ func generateSessionID() string {
 	return hex.EncodeToString(buf)
 }
 
+// generateRequestID returns a random 9-digit request ID.
 func generateRequestID() string {
-	unix := time.Now().Unix()
-	id := fmt.Sprintf("%09d", unix)
-	return id[0:9]
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000_000))
+	if err != nil {
+		return fmt.Sprintf("%09d", time.Now().UnixNano()%1_000_000_000)
+	}
+	return fmt.Sprintf("%09d", n.Int64())
 }
 
 // send waits for the rate limiter and sends the request without inspecting the response.
