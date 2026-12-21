@@ -21,7 +21,8 @@ import (
 // TODO: Think about where to put the stuff in here.
 // TODO: Currently this is a pool for everything that does not fit somewhere else
 
-var errNotAuthenticated = errors.New("authentication is expired or not initialized")
+// ErrNotAuthenticated is returned when a request needs an authentication that is missing or expired.
+var ErrNotAuthenticated = errors.New("comdirect: authentication is expired or not initialized")
 
 // maxErrorBodySize limits how much of an error response body is kept in a ResponseError.
 const maxErrorBodySize = 4096
@@ -146,7 +147,7 @@ func (h *HTTPClient) exchange(request *http.Request, target interface{}) (*http.
 // JSON response into target.
 func (c *Client) get(ctx context.Context, path string, options []*Options, target interface{}) error {
 	if !c.IsAuthenticated() {
-		return errNotAuthenticated
+		return ErrNotAuthenticated
 	}
 	info, err := requestInfoJSON(c.authentication.sessionID)
 	if err != nil {

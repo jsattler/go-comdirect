@@ -3,7 +3,6 @@ package comdirect
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 )
 
@@ -85,22 +84,24 @@ func (c *Client) Transactions(ctx context.Context, accountId string, options ...
 	return tr, err
 }
 
+// FilterSince returns the booked transactions with a booking date on or after date.
+// Transactions that are not booked yet are left out. The order of the transactions is kept,
+// and no particular sort order is assumed. An error is returned if a booking date can't be parsed.
 func (a *AccountTransactions) FilterSince(date time.Time) (*AccountTransactions, error) {
+	const transactionDateLayout = "2006-01-02"
 	filteredTransactions := &AccountTransactions{Paging: a.Paging}
 	for _, v := range a.Values {
 		if v.BookingStatus == "NOTBOOKED" {
 			continue
 		}
-		const transactionDateLayout = "2006-01-02"
 		d, err := time.Parse(transactionDateLayout, v.BookingDate)
 		if err != nil {
-			log.Fatalf("Failed to parse date from transaction: %s", err)
+			return nil, fmt.Errorf("comdirect: failed to parse booking date of transaction %q: %w", v.Reference, err)
 		}
 		if d.Before(date) {
-			break
-		} else {
-			filteredTransactions.Values = append(filteredTransactions.Values, v)
+			continue
 		}
+		filteredTransactions.Values = append(filteredTransactions.Values, v)
 	}
 	return filteredTransactions, nil
 }

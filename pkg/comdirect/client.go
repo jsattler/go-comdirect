@@ -177,7 +177,7 @@ func (c *Client) Revoke(ctx context.Context) error {
 		return errors.New("authenticator cannot be nil")
 	}
 	if c.authentication == nil {
-		return errNotAuthenticated
+		return ErrNotAuthenticated
 	}
 	err := c.authenticator.Revoke(ctx, *c.authentication)
 	if err != nil {
@@ -193,7 +193,7 @@ func (c *Client) Refresh(ctx context.Context) (*Authentication, error) {
 		return nil, errors.New("authenticator cannot be nil")
 	}
 	if c.authentication == nil {
-		return nil, errNotAuthenticated
+		return nil, ErrNotAuthenticated
 	}
 	authentication, err := c.authenticator.Refresh(ctx, *c.authentication)
 	if err != nil {
