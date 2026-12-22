@@ -1,9 +1,7 @@
 package cmd
 
 import (
-	"fmt"
 	"io"
-	"os"
 	"strings"
 	"unicode/utf8"
 )
@@ -15,14 +13,14 @@ const (
 	alignRight
 )
 
-// table renders rows in a markdown-like format:
+// table renders rows as plain columns or in a markdown-like format:
 //
 //	|  ID  | BALANCE |
 //	|------|---------|
 //	| A1   |   10,00 |
 //	caption
 //
-// Headers are centered, cells are left aligned unless a column alignment is
+// Markdown headers are centered, cells are left aligned unless a column alignment is
 // given. Cells are never wrapped.
 type table struct {
 	header  []string
@@ -46,12 +44,7 @@ func (t *table) SetCaption(caption string) {
 	t.caption = caption
 }
 
-// Render writes the table to stdout.
-func (t *table) Render() {
-	t.render(os.Stdout)
-}
-
-func (t *table) render(w io.Writer) {
+func (t *table) columnWidths() []int {
 	widths := make([]int, len(t.header))
 	for i, h := range t.header {
 		widths[i] = utf8.RuneCountInString(h)
@@ -61,7 +54,30 @@ func (t *table) render(w io.Writer) {
 			widths[i] = max(widths[i], utf8.RuneCountInString(row[i]))
 		}
 	}
+	return widths
+}
 
+// renderPlain writes the table as columns separated by spaces, without the caption.
+func (t *table) renderPlain(w io.Writer) error {
+	widths := t.columnWidths()
+	var b strings.Builder
+	for _, row := range append([][]string{t.header}, t.rows...) {
+		cells := make([]string, len(widths))
+		for i, width := range widths {
+			var cell string
+			if i < len(row) {
+				cell = row[i]
+			}
+			cells[i] = pad(cell, width, t.columnAlignment(i))
+		}
+		b.WriteString(strings.TrimRight(strings.Join(cells, "  "), " ") + "\n")
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+func (t *table) renderMarkdown(w io.Writer) error {
+	widths := t.columnWidths()
 	var b strings.Builder
 	writeLine := func(cell func(i int) string) {
 		b.WriteString("|")
@@ -89,7 +105,8 @@ func (t *table) render(w io.Writer) {
 	if t.caption != "" {
 		b.WriteString(t.caption + "\n")
 	}
-	fmt.Fprint(w, b.String())
+	_, err := io.WriteString(w, b.String())
+	return err
 }
 
 func (t *table) columnAlignment(i int) alignment {

@@ -13,7 +13,9 @@ func TestTableRender(t *testing.T) {
 	table.SetCaption("3 out of 5")
 
 	var b strings.Builder
-	table.render(&b)
+	if err := table.renderMarkdown(&b); err != nil {
+		t.Fatal(err)
+	}
 
 	// Same output as github.com/olekukonko/tablewriter v0.0.5, which was used before.
 	want := `| ID |  TYPE   | BALANCE  |
