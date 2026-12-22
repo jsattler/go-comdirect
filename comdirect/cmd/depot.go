@@ -15,26 +15,34 @@ var (
 	}
 
 	depotCmd = &cobra.Command{
-		Use:   "depot",
-		Short: "list basic depot information",
+		Use:     "depot",
+		Aliases: []string{"depots"},
+		Short:   "show depots",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			warnDeprecated(cmd, "comdirect depot list")
+			return depotList(cmd, args)
+		},
+	}
+
+	depotListCmd = &cobra.Command{
+		Use:   "list",
+		Short: "list all depots",
 		Args:  cobra.NoArgs,
-		RunE:  depot,
+		RunE:  depotList,
 	}
 )
 
-func depot(cmd *cobra.Command, args []string) error {
+func depotList(cmd *cobra.Command, args []string) error {
 	p, err := newPrinter(cmd, depotColumns)
 	if err != nil {
 		return err
 	}
-	client, err := initClient(cmd)
+	client, err := newClient(cmd)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextWithTimeout(cmd)
-	defer cancel()
-
-	depots, err := client.Depots(ctx)
+	depots, err := request(cmd, client.Depots)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
 )
@@ -19,29 +21,75 @@ var (
 		{key: "currency", header: "CURRENCY", wide: true, value: func(d comdirect.DepotPosition) string { return d.CurrentValue.Unit }},
 	}
 
+	depotPositionCmd = newNounCmd("depot-position", "show depot positions", "depot-positions", "pos")
+
+	depotPositionListCmd = &cobra.Command{
+		Use:   "list",
+		Short: "list the positions of a depot",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return listPositions(cmd, resolveDepot)
+		},
+	}
+
+	depotPositionGetCmd = &cobra.Command{
+		Use:   "get",
+		Short: "show a position of a depot",
+		Args:  cobra.NoArgs,
+		RunE:  depotPositionGet,
+	}
+
 	positionCmd = &cobra.Command{
-		Use:   "position",
-		Short: "list depot position information",
-		Args:  cobra.MinimumNArgs(1),
-		RunE:  position,
+		Use:        "position",
+		Short:      "list depot position information",
+		Deprecated: "use 'comdirect depot-position list --depot <id>' instead",
+		Args:       cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return listPositions(cmd, func(*cobra.Command, apiClient) (string, error) { return args[0], nil })
+		},
 	}
 )
 
-func position(cmd *cobra.Command, args []string) error {
+func listPositions(cmd *cobra.Command, resolve func(*cobra.Command, apiClient) (string, error)) error {
 	p, err := newPrinter(cmd, positionColumns)
 	if err != nil {
 		return err
 	}
-	client, err := initClient(cmd)
+	client, err := newClient(cmd)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextWithTimeout(cmd)
-	defer cancel()
-
-	positions, err := client.DepotPositions(ctx, args[0])
+	depotID, err := resolve(cmd, client)
+	if err != nil {
+		return err
+	}
+	positions, err := request(cmd, func(ctx context.Context) (*comdirect.DepotPositions, error) {
+		return client.DepotPositions(ctx, depotID)
+	})
 	if err != nil {
 		return err
 	}
 	return p.print(result[comdirect.DepotPosition]{raw: positions, rows: positions.Values})
+}
+
+func depotPositionGet(cmd *cobra.Command, args []string) error {
+	p, err := newPrinter(cmd, positionColumns)
+	if err != nil {
+		return err
+	}
+	client, err := newClient(cmd)
+	if err != nil {
+		return err
+	}
+	depotID, err := resolveDepot(cmd, client)
+	if err != nil {
+		return err
+	}
+	position, err := request(cmd, func(ctx context.Context) (*comdirect.DepotPosition, error) {
+		return client.DepotPosition(ctx, depotID, positionFlag)
+	})
+	if err != nil {
+		return err
+	}
+	return p.print(result[comdirect.DepotPosition]{raw: position, rows: []comdirect.DepotPosition{*position}})
 }

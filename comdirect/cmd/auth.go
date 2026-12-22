@@ -32,10 +32,7 @@ var (
 		}},
 	}
 
-	authCmd = &cobra.Command{
-		Use:   "auth",
-		Short: "manage the comdirect session",
-	}
+	authCmd = newNounCmd("auth", "manage the comdirect session")
 
 	authStatusCmd = &cobra.Command{
 		Use:   "status",
