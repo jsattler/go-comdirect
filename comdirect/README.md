@@ -29,7 +29,7 @@ To log in you can specify the credentials through the options or when prompted.
 
 
 ```shell
-comdirect login \
+comdirect auth login \
   --id=<clientID> \
   --secret=<clientSecret> \
   --username=<username> \
@@ -37,13 +37,22 @@ comdirect login \
 ```
 or 
 ```shell
-comdirect login
+comdirect auth login
 ```
 
-The logout command will remove all stored credentials, access and refresh tokens from the mentioned credential providers.
+The credentials are only stored after a successful login. An expired session is refreshed automatically. If that's no
+longer possible, the next command asks for a new photoTAN approval. Use `--no-input` to fail instead, e.g. in scripts.
+
+Show whether the stored session is still active:
 
 ```shell
-comdirect logout 
+comdirect auth status
+```
+
+The logout command revokes the session and removes all stored credentials, access and refresh tokens from the mentioned credential providers.
+
+```shell
+comdirect auth logout 
 ```
 
 ### Account

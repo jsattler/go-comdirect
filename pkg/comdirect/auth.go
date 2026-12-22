@@ -207,7 +207,7 @@ func (a *Authenticator) Revoke(ctx context.Context, auth Authentication) error {
 
 	req := &http.Request{
 		Method: http.MethodDelete,
-		URL:    a.http.url(oauthTokenPath),
+		URL:    a.http.url(oauthRevokePath),
 		Header: http.Header{
 			http.CanonicalHeaderKey(acceptHeaderKey):        {mediatype.ApplicationJson},
 			http.CanonicalHeaderKey(contentTypeHeaderKey):   {mediatype.XWWWFormUrlEncoded},

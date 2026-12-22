@@ -29,12 +29,15 @@ func TestExecuteExitCodes(t *testing.T) {
 		{"account -o xml", exitUsage, "unknown output format"},
 		{"account --columns nope", exitUsage, "credit-limit"},
 		{"account -o json --columns id", exitUsage, "can't be used"},
-		{"account", exitLoginRequired, "comdirect login"},
+		{"account", exitLoginRequired, "comdirect auth login"},
+		{"auth status", exitLoginRequired, "logged-out"},
+		{"auth login --no-input", exitUsage, "--no-input"},
+		{"logout", 0, "use 'comdirect auth logout' instead"},
 		{"account -f csv", exitLoginRequired, "use --output instead"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args, func(t *testing.T) {
-			outputFlag, columnsFlag, sinceFlag = formatTable, nil, ""
+			outputFlag, columnsFlag, sinceFlag, noInputFlag = formatTable, nil, "", false
 			for _, c := range []*cobra.Command{accountCmd, transactionCmd} {
 				if f := c.Flags().Lookup("columns"); f != nil {
 					f.Changed = false

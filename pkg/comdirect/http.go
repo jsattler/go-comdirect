@@ -24,11 +24,12 @@ const (
 	contentTypeHeaderKey            = "Content-Type"
 	acceptHeaderKey                 = "Accept"
 
-	apiHost        = "api.comdirect.de"
-	apiPath        = "/api"
-	oauthTokenPath = "/oauth/token"
-	httpsScheme    = "https"
-	bearerPrefix   = "Bearer "
+	apiHost         = "api.comdirect.de"
+	apiPath         = "/api"
+	oauthTokenPath  = "/oauth/token"
+	oauthRevokePath = "/oauth/revoke"
+	httpsScheme     = "https"
+	bearerPrefix    = "Bearer "
 
 	passwordGrantType     = "password"
 	secondaryGrantType    = "cd_secondary"

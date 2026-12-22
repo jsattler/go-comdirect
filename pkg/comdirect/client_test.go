@@ -373,3 +373,31 @@ func TestClient_DimensionsAndOrders_UseContext(t *testing.T) {
 		t.Error("Orders: expected an error for a cancelled context, got nil")
 	}
 }
+
+func TestClient_Revoke(t *testing.T) {
+	called := false
+	h := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		if r.Method != http.MethodDelete || r.URL.Path != "/oauth/revoke" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get(authorizationHeaderKey); got != bearerPrefix+testAccessToken {
+			t.Errorf("unexpected authorization header %q", got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	authenticator := NewAuthenticator(&AuthOptions{})
+	authenticator.http = h
+	c := NewWithAuthenticator(authenticator)
+	c.authentication = NewAuthentication(AccessToken{AccessToken: testAccessToken, ExpiresIn: 600}, "session", time.Now())
+
+	if err := c.Revoke(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !called {
+		t.Error("expected a revoke request")
+	}
+	if c.IsAuthenticated() {
+		t.Error("expected the client to be logged out")
+	}
+}

@@ -2,6 +2,8 @@ package keychain
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/zalando/go-keyring"
 	"time"
@@ -105,15 +107,21 @@ func RetrieveAuthentication() (*comdirect.Authentication, error) {
 	return comdirect.NewAuthentication(accessToken, sessionID, loginTime), nil
 }
 
-func DeleteAuthentication() {
-	_ = keyring.Delete(servicePrefix+"loginTime", user)
-	_ = keyring.Delete(servicePrefix+"sessionID", user)
-	_ = keyring.Delete(servicePrefix+"accessToken", user)
+func DeleteAuthentication() error {
+	return deleteKeys("loginTime", "sessionID", "accessToken")
 }
 
-func DeleteAuthOptions() {
-	_ = keyring.Delete(servicePrefix+"username", user)
-	_ = keyring.Delete(servicePrefix+"password", user)
-	_ = keyring.Delete(servicePrefix+"clientID", user)
-	_ = keyring.Delete(servicePrefix+"clientSecret", user)
+func DeleteAuthOptions() error {
+	return deleteKeys("username", "password", "clientID", "clientSecret")
+}
+
+// deleteKeys deletes all keys, even if some of them fail. Missing keys are not an error.
+func deleteKeys(keys ...string) error {
+	var errs []error
+	for _, key := range keys {
+		if err := keyring.Delete(servicePrefix+key, user); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+			errs = append(errs, fmt.Errorf("failed to delete %s: %w", key, err))
+		}
+	}
+	return errors.Join(errs...)
 }
