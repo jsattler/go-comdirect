@@ -1,69 +1,52 @@
 package cmd
 
 import (
-	"encoding/csv"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
-	"log"
-	"os"
 )
 
 var (
-	reportsHeader = []string{"ID", "TYPE", "BALANCE"}
+	reportColumns = []column[comdirect.Report]{
+		{key: "id", header: "ID", value: func(r comdirect.Report) string { return r.ProductID }},
+		{key: "type", header: "TYPE", value: func(r comdirect.Report) string { return r.ProductType }},
+		{key: "balance", header: "BALANCE", align: alignRight, value: reportBalance},
+	}
 
 	reportCmd = &cobra.Command{
 		Use:   "report",
 		Short: "list aggregated account information",
-		Run:   report,
+		RunE:  report,
 	}
 )
 
-func report(cmd *cobra.Command, args []string) {
-	client := initClient()
-	ctx, cancel := contextWithTimeout()
+func report(cmd *cobra.Command, args []string) error {
+	p, err := newPrinter(cmd, reportColumns)
+	if err != nil {
+		return err
+	}
+	client, err := initClient(cmd)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := contextWithTimeout(cmd)
 	defer cancel()
 	reports, err := client.Reports(ctx)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	switch formatFlag {
-	case "json":
-		printJSON(reports)
-	case "markdown":
-		printReportsTable(reports)
-	case "csv":
-		printReportsCSV(reports)
-	default:
-		printReportsTable(reports)
-	}
+	return p.print(result[comdirect.Report]{
+		raw:  reports,
+		rows: reports.Values,
+		footer: map[string]string{
+			"type":    "TOTAL",
+			"balance": formatAmountValue(reports.ReportAggregated.BalanceEUR),
+		},
+	})
 }
 
-func printReportsCSV(reports *comdirect.Reports) {
-	table := csv.NewWriter(os.Stdout)
-	table.Write(reportsHeader)
-	for _, r := range reports.Values {
-		var balance string
-		if r.Balance.Balance.Value == "" {
-			balance = formatAmountValue(r.Balance.PrevDayValue)
-		} else {
-			balance = formatAmountValue(r.Balance.Balance)
-		}
-		table.Write([]string{r.ProductID, r.ProductType, balance})
+func reportBalance(r comdirect.Report) string {
+	if r.Balance.Balance.Value == "" {
+		return formatAmountValue(r.Balance.PrevDayValue)
 	}
-	table.Flush()
-}
-
-func printReportsTable(reports *comdirect.Reports) {
-	table := newTable(reportsHeader, alignLeft, alignLeft, alignRight)
-	for _, r := range reports.Values {
-		var balance string
-		if r.Balance.Balance.Value == "" {
-			balance = formatAmountValue(r.Balance.PrevDayValue)
-		} else {
-			balance = formatAmountValue(r.Balance.Balance)
-		}
-		table.Append([]string{r.ProductID, r.ProductType, balance})
-	}
-	table.Append([]string{"", "TOTAL", formatAmountValue(reports.ReportAggregated.BalanceEUR)})
-	table.Render()
+	return formatAmountValue(r.Balance.Balance)
 }

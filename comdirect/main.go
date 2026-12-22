@@ -1,12 +1,11 @@
 package main
 
 import (
-	"github.com/jsattler/go-comdirect/comdirect/cmd"
 	"os"
+
+	"github.com/jsattler/go-comdirect/comdirect/cmd"
 )
 
 func main() {
-	if err := cmd.Execute(); err != nil {
-		os.Exit(1)
-	}
+	os.Exit(cmd.Execute())
 }

@@ -2,32 +2,47 @@ package cmd
 
 import (
 	"fmt"
-	"github.com/jsattler/go-comdirect/pkg/comdirect"
-	"github.com/spf13/cobra"
-	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jsattler/go-comdirect/pkg/comdirect"
+	"github.com/spf13/cobra"
 )
 
 var (
+	documentColumns = []column[comdirect.Document]{
+		{key: "id", header: "ID", value: func(d comdirect.Document) string { return d.DocumentID }},
+		{key: "name", header: "NAME", value: func(d comdirect.Document) string { return d.Name }, short: shortDocumentName},
+		{key: "date", header: "DATE", value: func(d comdirect.Document) string { return d.DateCreation }},
+		{key: "opened", header: "OPENED", value: func(d comdirect.Document) string { return fmt.Sprintf("%t", d.DocumentMetaData.AlreadyRead) }},
+		{key: "type", header: "TYPE", value: func(d comdirect.Document) string { return d.MimeType }},
+	}
+
 	documentCmd = &cobra.Command{
 		Use:   "document",
 		Short: "list and download postbox documents",
-		Run:   document,
+		RunE:  document,
 	}
 )
 
-func document(cmd *cobra.Command, args []string) {
-	client := initClient()
-	ctx, cancel := contextWithTimeout()
+func document(cmd *cobra.Command, args []string) error {
+	p, err := newPrinter(cmd, documentColumns)
+	if err != nil {
+		return err
+	}
+	client, err := initClient(cmd)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := contextWithTimeout(cmd)
 	defer cancel()
 	options := comdirect.NewOptions().
 		Set(comdirect.PagingFirstQueryKey, indexFlag).
 		Set(comdirect.PagingCountQueryKey, countFlag)
 	documents, err := client.Documents(ctx, options)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	filtered := &comdirect.Documents{Values: []comdirect.Document{}, Paging: documents.Paging}
@@ -44,45 +59,36 @@ func document(cmd *cobra.Command, args []string) {
 	}
 
 	if downloadFlag {
-		download(client, filtered)
-	} else {
-		switch formatFlag {
-		case "json":
-			printJSON(filtered)
-		case "markdown":
-			printDocumentTable(filtered)
-		default:
-			printDocumentTable(filtered)
-		}
+		return download(cmd, client, filtered)
 	}
-
+	return p.print(result[comdirect.Document]{
+		raw:     filtered,
+		rows:    filtered.Values,
+		caption: fmt.Sprintf("%d out of %d", len(filtered.Values), filtered.Paging.Matches),
+	})
 }
 
-func download(client *comdirect.Client, documents *comdirect.Documents) {
-	ctx, cancel := contextWithTimeout()
+func download(cmd *cobra.Command, client *comdirect.Client, documents *comdirect.Documents) error {
+	ctx, cancel := contextWithTimeout(cmd)
 	defer cancel()
 	for i, d := range documents.Values {
 		err := client.DownloadDocument(ctx, &d, folderFlag)
 		if err != nil {
-			log.Fatal("failed to download document: ", err)
+			return fmt.Errorf("failed to download document %s: %w", d.DocumentID, err)
 		}
 		// TODO: think about a better solution to limit download requests to 10/sec
 		if i%10 == 0 && i != 0 {
 			time.Sleep(900 * time.Millisecond)
 		}
-		fmt.Printf("Download complete for document with ID %s\n", d.DocumentID)
+		fmt.Fprintf(cmd.ErrOrStderr(), "Download complete for document with ID %s\n", d.DocumentID)
 	}
+	return nil
 }
 
-func printDocumentTable(documents *comdirect.Documents) {
-	table := newTable([]string{"ID", "NAME", "DATE", "OPENED", "TYPE"})
-	table.SetCaption(fmt.Sprintf("%d out of %d", len(documents.Values), documents.Paging.Matches))
-	for _, d := range documents.Values {
-		name := strings.ReplaceAll(d.Name, " ", "-")
-		if utf8.RuneCountInString(name) > 30 {
-			name = truncate(name, 30) + "..."
-		}
-		table.Append([]string{d.DocumentID, name, d.DateCreation, fmt.Sprintf("%t", d.DocumentMetaData.AlreadyRead), d.MimeType})
+func shortDocumentName(d comdirect.Document) string {
+	name := strings.ReplaceAll(d.Name, " ", "-")
+	if utf8.RuneCountInString(name) > 30 {
+		name = truncate(name, 30) + "..."
 	}
-	table.Render()
+	return name
 }

@@ -1,55 +1,27 @@
 package cmd
 
 import (
-	"encoding/csv"
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
-	"log"
-	"os"
 )
 
 var (
+	balanceColumns = []column[comdirect.AccountBalance]{
+		{key: "id", header: "ID", value: func(a comdirect.AccountBalance) string { return a.AccountId }},
+		{key: "type", header: "TYPE", value: func(a comdirect.AccountBalance) string { return a.Account.AccountType.Text }},
+		{key: "iban", header: "IBAN", value: func(a comdirect.AccountBalance) string { return a.Account.Iban }},
+		{key: "balance", header: "BALANCE", align: alignRight, value: func(a comdirect.AccountBalance) string { return a.Balance.Value }},
+		{key: "currency", header: "CURRENCY", wide: true, value: func(a comdirect.AccountBalance) string { return a.Balance.Unit }},
+		{key: "available", header: "AVAILABLE", align: alignRight, wide: true, value: func(a comdirect.AccountBalance) string { return a.AvailableCashAmount.Value }},
+	}
+
 	balanceCmd = &cobra.Command{
 		Use:   "balance",
 		Short: "list account balances",
-		Run:   balance,
+		RunE:  balance,
 	}
 )
 
-func balance(cmd *cobra.Command, args []string) {
-	client := initClient()
-	ctx, cancel := contextWithTimeout()
-	defer cancel()
-	balances, err := client.Balances(ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	switch formatFlag {
-	case "json":
-		printJSON(balances)
-	case "markdown":
-		printBalanceTable(balances)
-	case "csv":
-		printBalanceCSV(balances)
-	default:
-		printBalanceTable(balances)
-	}
-}
-
-func printBalanceCSV(balances *comdirect.AccountBalances) {
-	table := csv.NewWriter(os.Stdout)
-	table.Write([]string{"ID", "TYPE", "IBAN", "BALANCE"})
-	for _, a := range balances.Values {
-		table.Write([]string{a.AccountId, a.Account.AccountType.Text, a.Account.Iban, a.Balance.Value})
-	}
-	table.Flush()
-}
-
-func printBalanceTable(account *comdirect.AccountBalances) {
-	table := newTable([]string{"ID", "TYPE", "IBAN", "BALANCE"})
-	for _, a := range account.Values {
-		table.Append([]string{a.AccountId, a.Account.AccountType.Text, a.Account.Iban, a.Balance.Value})
-	}
-	table.Render()
+func balance(cmd *cobra.Command, args []string) error {
+	return printBalances(cmd, balanceColumns)
 }

@@ -10,12 +10,13 @@ var (
 	logoutCmd = &cobra.Command{
 		Use:   "logout",
 		Short: "log out of comdirect",
-		Run:   logout,
+		RunE:  logout,
 	}
 )
 
-func logout(cmd *cobra.Command, args []string) {
+func logout(cmd *cobra.Command, args []string) error {
 	keychain.DeleteAuthentication()
 	keychain.DeleteAuthOptions()
-	fmt.Println("Successfully logged out")
+	fmt.Fprintln(cmd.ErrOrStderr(), "Successfully logged out")
+	return nil
 }
