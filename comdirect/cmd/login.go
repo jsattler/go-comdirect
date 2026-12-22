@@ -14,15 +14,25 @@ import (
 	"golang.org/x/term"
 )
 
-var (
-	loginCmd = &cobra.Command{
+func newLoginCmd() *cobra.Command {
+	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "log in to comdirect",
+		Args:  cobra.NoArgs,
 		RunE:  login,
 	}
-)
+	cmd.Flags().StringVarP(&passwordFlag, "password", "p", "", "comdirect password (PIN)")
+	cmd.Flags().StringVarP(&usernameFlag, "username", "u", "", "comdirect username")
+	cmd.Flags().StringVarP(&clientSecretFlag, "secret", "s", "", "comdirect client secret")
+	cmd.Flags().StringVarP(&clientIDFlag, "id", "i", "", "comdirect client ID")
+	return cmd
+}
 
 func login(cmd *cobra.Command, args []string) error {
+	if noInputFlag {
+		return usageErrorf("login needs a photoTAN approval and can't be used with --no-input")
+	}
+
 	stdin := bufio.NewScanner(os.Stdin)
 	for _, credential := range []struct {
 		label  string
@@ -58,12 +68,8 @@ func login(cmd *cobra.Command, args []string) error {
 		ClientSecret: clientSecretFlag,
 	}
 
-	if err := keychain.StoreAuthOptions(options); err != nil {
-		return fmt.Errorf("failed to store credentials: %w", err)
-	}
-
 	authenticator := comdirect.NewAuthenticator(options)
-	ctx, cancel := contextWithTimeout(cmd)
+	ctx, cancel := context.WithTimeout(cmd.Context(), loginTimeoutFlag)
 	defer cancel()
 
 	fmt.Fprintln(cmd.ErrOrStderr(), "Open your comdirect photoTAN app to complete the login")
@@ -73,12 +79,16 @@ func login(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("login failed: %w", err)
 	}
 
+	// Only store credentials that work, as they are reused to renew the session.
+	if err := keychain.StoreAuthOptions(options); err != nil {
+		return fmt.Errorf("failed to store credentials: %w", err)
+	}
 	if err := keychain.StoreAuthentication(authentication); err != nil {
 		return fmt.Errorf("failed to store session: %w", err)
 	}
 
-	fmt.Fprintf(cmd.ErrOrStderr(), "Successfully logged in - the session will expire in 10 minutes (%s)\n",
-		authentication.ExpiresAt().Format(time.RFC3339))
+	fmt.Fprintf(cmd.ErrOrStderr(), "Successfully logged in - the session expires in %s (%s)\n",
+		time.Until(authentication.ExpiresAt()).Round(time.Second), authentication.ExpiresAt().Format(time.RFC3339))
 	return nil
 }
 
