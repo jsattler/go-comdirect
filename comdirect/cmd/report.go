@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
 )
@@ -13,24 +15,36 @@ var (
 	}
 
 	reportCmd = &cobra.Command{
-		Use:   "report",
-		Short: "list aggregated account information",
-		RunE:  report,
+		Use:     "report",
+		Aliases: []string{"reports"},
+		Short:   "show balances across all products",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			warnDeprecated(cmd, "comdirect report list")
+			return reportList(cmd, args)
+		},
+	}
+
+	reportListCmd = &cobra.Command{
+		Use:   "list",
+		Short: "list the balances of all products with their total",
+		Args:  cobra.NoArgs,
+		RunE:  reportList,
 	}
 )
 
-func report(cmd *cobra.Command, args []string) error {
+func reportList(cmd *cobra.Command, args []string) error {
 	p, err := newPrinter(cmd, reportColumns)
 	if err != nil {
 		return err
 	}
-	client, err := initClient(cmd)
+	client, err := newClient(cmd)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextWithTimeout(cmd)
-	defer cancel()
-	reports, err := client.Reports(ctx)
+	reports, err := request(cmd, func(ctx context.Context) (*comdirect.Reports, error) {
+		return client.Reports(ctx)
+	})
 	if err != nil {
 		return err
 	}

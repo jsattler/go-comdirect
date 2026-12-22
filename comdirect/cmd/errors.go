@@ -12,6 +12,7 @@ import (
 const (
 	exitFailure       = 1
 	exitUsage         = 2
+	exitTarget        = 3
 	exitLoginRequired = 4
 	exitInterrupted   = 130
 )
@@ -30,6 +31,10 @@ func usageErrorf(format string, args ...any) error {
 	return &exitError{code: exitUsage, err: fmt.Errorf(format, args...)}
 }
 
+func targetErrorf(format string, args ...any) error {
+	return &exitError{code: exitTarget, err: fmt.Errorf(format, args...)}
+}
+
 func loginRequiredErrorf(format string, args ...any) error {
 	return &exitError{code: exitLoginRequired, err: fmt.Errorf(format, args...)}
 }
@@ -45,10 +50,17 @@ func exitCode(err error) int {
 	if errors.As(err, &exitErr) {
 		return exitErr.code
 	}
-	var responseErr *comdirect.ResponseError
-	if errors.Is(err, comdirect.ErrNotAuthenticated) ||
-		errors.As(err, &responseErr) && responseErr.StatusCode == http.StatusUnauthorized {
+	if errors.Is(err, comdirect.ErrNotAuthenticated) {
 		return exitLoginRequired
+	}
+	var responseErr *comdirect.ResponseError
+	if errors.As(err, &responseErr) {
+		switch responseErr.StatusCode {
+		case http.StatusUnauthorized:
+			return exitLoginRequired
+		case http.StatusNotFound:
+			return exitTarget
+		}
 	}
 	return exitFailure
 }

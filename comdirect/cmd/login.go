@@ -18,13 +18,24 @@ func newLoginCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "log in to comdirect",
-		Args:  cobra.NoArgs,
-		RunE:  login,
+		Long: `Log in to comdirect and approve the login in the photoTAN app.
+
+Credentials are read from the environment variables COMDIRECT_USERNAME, COMDIRECT_PASSWORD,
+COMDIRECT_CLIENT_ID and COMDIRECT_CLIENT_SECRET. Missing ones are read from stdin in this order,
+one per line.`,
+		Args: cobra.NoArgs,
+		RunE: login,
 	}
-	cmd.Flags().StringVarP(&passwordFlag, "password", "p", "", "comdirect password (PIN)")
 	cmd.Flags().StringVarP(&usernameFlag, "username", "u", "", "comdirect username")
-	cmd.Flags().StringVarP(&clientSecretFlag, "secret", "s", "", "comdirect client secret")
 	cmd.Flags().StringVarP(&clientIDFlag, "id", "i", "", "comdirect client ID")
+	return cmd
+}
+
+// newLegacyLoginCmd also accepts secrets as flags, which are visible in the shell history.
+func newLegacyLoginCmd() *cobra.Command {
+	cmd := newLoginCmd()
+	cmd.Flags().StringVarP(&passwordFlag, "password", "p", "", "comdirect password (PIN)")
+	cmd.Flags().StringVarP(&clientSecretFlag, "secret", "s", "", "comdirect client secret")
 	return cmd
 }
 
@@ -36,19 +47,23 @@ func login(cmd *cobra.Command, args []string) error {
 	stdin := bufio.NewScanner(os.Stdin)
 	for _, credential := range []struct {
 		label  string
+		env    string
 		value  *string
 		secret bool
 	}{
-		{"Username", &usernameFlag, false},
-		{"Password", &passwordFlag, true},
-		{"Client ID", &clientIDFlag, false},
-		{"Client Secret", &clientSecretFlag, true},
+		{"Username", "COMDIRECT_USERNAME", &usernameFlag, false},
+		{"Password", "COMDIRECT_PASSWORD", &passwordFlag, true},
+		{"Client ID", "COMDIRECT_CLIENT_ID", &clientIDFlag, false},
+		{"Client Secret", "COMDIRECT_CLIENT_SECRET", &clientSecretFlag, true},
 	} {
+		if *credential.value == "" {
+			*credential.value = os.Getenv(credential.env)
+		}
 		if *credential.value != "" {
 			continue
 		}
 		read := func() (string, error) { return readLine(stdin) }
-		if credential.secret {
+		if credential.secret && term.IsTerminal(int(os.Stdin.Fd())) {
 			read = readSecret
 		}
 		value, err := prompt(cmd.Context(), cmd.ErrOrStderr(), credential.label, read)

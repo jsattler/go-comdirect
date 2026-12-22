@@ -10,8 +10,43 @@ import (
 
 	"github.com/jsattler/go-comdirect/pkg/comdirect"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/zalando/go-keyring"
 )
+
+// run executes the CLI with all flags reset to their defaults.
+func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	resetFlags(rootCmd)
+	var out, errOut bytes.Buffer
+	rootCmd.SetArgs(strings.Fields(strings.Join(args, " ")))
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errOut)
+	defer func() {
+		rootCmd.SetArgs(nil)
+		rootCmd.SetOut(nil)
+		rootCmd.SetErr(nil)
+		resetFlags(rootCmd)
+	}()
+	code = Execute()
+	return code, out.String(), errOut.String()
+}
+
+func resetFlags(cmd *cobra.Command) {
+	reset := func(f *pflag.Flag) {
+		if slice, ok := f.Value.(pflag.SliceValue); ok {
+			_ = slice.Replace(nil)
+		} else {
+			_ = f.Value.Set(f.DefValue)
+		}
+		f.Changed = false
+	}
+	cmd.Flags().VisitAll(reset)
+	cmd.PersistentFlags().VisitAll(reset)
+	for _, c := range cmd.Commands() {
+		resetFlags(c)
+	}
+}
 
 func TestExecuteExitCodes(t *testing.T) {
 	keyring.MockInit()
@@ -23,8 +58,16 @@ func TestExecuteExitCodes(t *testing.T) {
 		{"version", 0, ""},
 		{"unknown", exitUsage, "unknown command"},
 		{"account unknown", exitUsage, "unknown command"},
+		{"account-transaction unknown", exitUsage, "unknown command"},
+		{"account-transaction list --limit 0", exitUsage, "invalid limit"},
+		{"account-transaction list --limit 5 --all", exitUsage, "none of the others can be"},
+		{"account-transaction list --since 2026-02-01 --until 2026-01-01", exitUsage, "must not be before"},
+		{"depot-position get", exitUsage, "position"},
+		{"document download", exitUsage, "at least one of the flags"},
+		{"document download --all --dir /does/not/exist", exitUsage, "invalid download folder"},
+		{"account list --timeout soon", exitUsage, "must be a duration"},
 		{"account --unknown", exitUsage, "unknown flag"},
-		{"account transaction", exitUsage, "requires at least 1 arg"},
+		{"account transaction", exitUsage, "accepts 1 arg"},
 		{"account transaction ID --since yesterday", exitUsage, "invalid date"},
 		{"account -o xml", exitUsage, "unknown output format"},
 		{"account --columns nope", exitUsage, "credit-limit"},
@@ -37,26 +80,12 @@ func TestExecuteExitCodes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.args, func(t *testing.T) {
-			outputFlag, columnsFlag, sinceFlag, noInputFlag = formatTable, nil, "", false
-			for _, c := range []*cobra.Command{accountCmd, transactionCmd} {
-				if f := c.Flags().Lookup("columns"); f != nil {
-					f.Changed = false
-				}
-			}
-			var stdout, stderr bytes.Buffer
-			rootCmd.SetArgs(strings.Fields(tt.args))
-			rootCmd.SetOut(&stdout)
-			rootCmd.SetErr(&stderr)
-			t.Cleanup(func() {
-				rootCmd.SetArgs(nil)
-				rootCmd.SetOut(nil)
-				rootCmd.SetErr(nil)
-			})
-			if got := Execute(); got != tt.wantCode {
-				t.Errorf("exit code = %d, want %d (stderr: %s)", got, tt.wantCode, stderr.String())
+			code, stdout, stderr := run(t, tt.args)
+			if code != tt.wantCode {
+				t.Errorf("exit code = %d, want %d (stderr: %s)", code, tt.wantCode, stderr)
 			}
 			// cobra prints deprecation warnings to the writer of SetOut if there is one.
-			if output := stdout.String() + stderr.String(); !strings.Contains(output, tt.wantStderr) {
+			if output := stdout + stderr; !strings.Contains(output, tt.wantStderr) {
 				t.Errorf("output %q doesn't contain %q", output, tt.wantStderr)
 			}
 		})
@@ -74,6 +103,7 @@ func TestExitCode(t *testing.T) {
 		{loginRequiredErrorf("renew: %w", context.Canceled), exitInterrupted},
 		{fmt.Errorf("wrapped: %w", comdirect.ErrNotAuthenticated), exitLoginRequired},
 		{&comdirect.ResponseError{StatusCode: 401}, exitLoginRequired},
+		{&comdirect.ResponseError{StatusCode: 404}, exitTarget},
 		{&comdirect.ResponseError{StatusCode: 500}, exitFailure},
 	}
 	for _, tt := range tests {
